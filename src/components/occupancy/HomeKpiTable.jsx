@@ -65,6 +65,15 @@ function rateBand(value) {
   return "bad";
 }
 
+// Budget variance in percentage points: 3.4 → "+3.4 pp", -2 → "−2.0 pp", nothing → null (no budget for the month)
+function niceVariance(value) {
+  if (value == null) return null;
+  const text = Math.abs(value).toFixed(1);
+  if (value > 0) return `+${text} pp`;
+  if (value < 0) return `−${text} pp`;   // a real minus sign, not a hyphen
+  return "0.0 pp";
+}
+
 // Net movement colour: green when more arrived, red when more left, grey when even
 function netBand(value) {
   if (value > 0) return "good";
@@ -94,8 +103,10 @@ const GROUPS = [
     title: "Capacity", note: "Monthly average",
     columns: [
       ["beds", "CQC beds", "Registered beds from the home's CQC record"],
+      ["budget", "Budgeted occ.", "Beds the budget expects to be in use this month (from Occupancy Budget in the admin panel)"],
       ["occupied", "Avg occupied", "Average beds in use per day: each resident's days in the home this month, added up, ÷ days in the month"],
       ["rate", "Occupancy %", "Avg occupied ÷ CQC beds"],
+      ["variance", "Budget variance", "(Avg occupied − budgeted occ.) ÷ CQC beds, in percentage points. Met = at or above budget"],
     ],
   },
   {
@@ -142,14 +153,38 @@ function RateCell({ value }) {
   );
 }
 
+// Budget variance: a small bar growing from a centre line (right = above budget, left = below), then the points.
+// Green when the budget is met, red when below; hover says "Met budget" / "Below budget". "—" when the month has no budget.
+const VARIANCE_SCALE = 10;   // a full half-bar = 10 pp; bigger gaps are capped at the end of the bar
+
+function VarianceCell({ value }) {
+  const text = niceVariance(value);
+  if (text == null) return <td className="num occ-zero">—</td>;
+  const met = value >= 0;
+  const half = Math.min(Math.abs(value) / VARIANCE_SCALE, 1) * 50;   // % of the track, 0–50
+  const barStyle = met ? { left: "50%", width: `${half}%` } : { right: "50%", width: `${half}%` };
+  return (
+    <td className="num" title={met ? "Met budget" : "Below budget"}>
+      <span className={`occ-variance occ-variance--${met ? "met" : "below"}`}>
+        <span className="occ-variance__track" aria-hidden="true"><span className="occ-variance__bar" style={barStyle} /></span>
+        <span className="occ-variance__value">{text}</span>
+      </span>
+    </td>
+  );
+}
+
 // The number cells shared by each home's row and the total row, in the same order as GROUPS
 function FigureCells({ figures }) {
   return (
     <>
       {/* Capacity */}
       <td className="num grp">{niceNumber(figures.cqc_bed_count)}</td>
+      <td className={`num ${figures.beds_budget == null ? "occ-zero" : ""}`}>
+        {figures.beds_budget == null ? "—" : niceNumber(figures.beds_budget)}
+      </td>
       <td className="num occ-strong">{niceAverage(figures.occupancy)}</td>
       <RateCell value={figures.occupancy_rate} />
+      <VarianceCell value={figures.budget_variance} />
       {/* Resident movement */}
       <Count value={figures.new_admission} className="grp" />
       <Count value={figures.recent_discharge} />

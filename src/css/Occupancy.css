@@ -400,7 +400,7 @@
 
 .occ-home-table {
   table-layout: fixed;                  /* the widths below are kept, whatever the numbers are */
-  min-width: 1280px;                  /* on a narrow screen the table scrolls sideways instead of squashing */
+  min-width: 1560px;                  /* on a narrow screen the table scrolls sideways instead of squashing */
   font-variant-numeric: tabular-nums;   /* every digit the same width, so columns line up */
 }
 
@@ -408,6 +408,7 @@
 .occ-home-table .occ-col-home   { width: 210px; }
 .occ-home-table .occ-col-rating { width: 180px; }   /* fits "Requires improvement" with its dot */
 .occ-home-table .occ-col-rate   { width: 136px; }   /* fits the bar + "100.0%" */
+.occ-home-table .occ-col-variance { width: 150px; }  /* fits the bar + "−25.2 pp" */
 
 /* the occupancy cell never spills into the next column */
 .occ-home-table .occ-rate { white-space: nowrap; }
@@ -594,6 +595,52 @@
 .occ-home-table tfoot [class*="occ-net--"] { color: var(--sidebar-foreground) !important; }
 .occ-home-table tfoot .occ-rate__track { background: color-mix(in oklab, var(--sidebar-foreground) 20%, transparent); }
 .occ-home-table tfoot .occ-rate__text { color: var(--sidebar-foreground); }
+
+/* budget variance: a bar from a centre line + the points; green when the budget is met, red when below it */
+.occ-variance {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+.occ-variance--met   { --variance: var(--good); }
+.occ-variance--below { --variance: var(--bad); }
+
+.occ-variance__track {
+  position: relative;
+  width: 56px;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--muted-foreground) 14%, transparent);
+}
+.occ-variance__track::after {   /* the centre (budget) line */
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -3px;
+  bottom: -3px;
+  width: 1px;
+  background: color-mix(in oklab, var(--muted-foreground) 55%, transparent);
+}
+.occ-variance__bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: var(--variance);
+}
+.occ-variance__value {
+  min-width: 62px;
+  text-align: right;
+  font-weight: 600;
+  color: var(--variance);
+}
+
+/* on the dark total row: lighter tints so it stays readable */
+.occ-home-table tfoot .occ-variance--met   { --variance: oklch(0.80 0.13 160); }
+.occ-home-table tfoot .occ-variance--below { --variance: oklch(0.75 0.15 25); }
+.occ-home-table tfoot .occ-variance__track { background: color-mix(in oklab, var(--sidebar-foreground) 20%, transparent); }
+.occ-home-table tfoot .occ-variance__track::after { background: color-mix(in oklab, var(--sidebar-foreground) 60%, transparent); }
 
 /* ---------- financial year matrix (YearMatrix.jsx) ---------- */
 
