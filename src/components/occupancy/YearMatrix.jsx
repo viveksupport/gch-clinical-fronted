@@ -12,21 +12,38 @@ import { Grid3x3 } from "lucide-react";
 import Dropdown from "../other/Dropdown";
 import "../../css/FilterBar.css";   // the Dropdown's look (its rules also apply under .dd-host)
 
-// 96.04 → "96.0" (the % is in the metric's name, so the cells stay short), nothing → "—" (a home with no CQC beds)
-const rate = (value) => (value == null ? "—" : value.toFixed(1));
+// 96.04 → "96.0%", nothing → "—" (a home with no CQC beds)
+const rate = (value) => (value == null ? "—" : `${value.toFixed(1)}%`);
+// An average with one decimal: 45.5 → "45.5", 2651 → "2,651.0"
+const average = (value) => (value ?? 0).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+// The occupancy RAG bands, shared by Occupancy % and Avg occupied
+const occupancyBand = (rateValue) => (rateValue == null ? "none" : rateValue >= 95 ? "good" : rateValue >= 90 ? "warn" : "bad");
+const OCCUPANCY_LEGEND = ["95% and above", "90–94.9%", "Below 90%"];
 // "2026-11-27" → "27 Nov"
 const shortDate = (text) => new Date(`${text}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 // Net movement with its sign: 2 → "+2", -1 → "−1" (a real minus sign), 0 → "0"
 const signed = (value) => (value > 0 ? `+${value}` : value < 0 ? `−${Math.abs(value)}` : "0");
 const plain = (value) => (value ?? 0).toLocaleString();
+// Budget variance: 3.4 → "+3.4%", -2 → "−2.0%" (a real minus sign), nothing → "—"
+const variance = (value) => {
+  if (value == null) return "—";
+  const text = `${Math.abs(value).toFixed(1)}%`;
+  return value > 0 ? `+${text}` : value < 0 ? `−${text}` : text;
+};
 
 // The metrics: which field to show, how to write it, and its red / amber / green bands.
-//   band(value) → "good" | "warn" | "bad" | "none";  legend = the three bands' meanings, good first
+//   band(value, figures) → "good" | "warn" | "bad" | "none";  legend = the three bands' meanings, good first
+//   (figures = the whole month, so Avg occupied can be coloured by its occupancy %)
 const METRICS = {
   occupancy: {
     label: "Occupancy %", field: "occupancy_rate", format: rate,
-    band: (v) => (v == null ? "none" : v >= 95 ? "good" : v >= 90 ? "warn" : "bad"),
-    legend: ["95% and above", "90–94.9%", "Below 90%"],
+    band: (v) => occupancyBand(v),
+    legend: OCCUPANCY_LEGEND,
+  },
+  occupied: {
+    label: "Avg occupied", field: "occupancy", format: average,
+    band: (v, figures) => occupancyBand(figures.occupancy_rate),   // beds coloured by their occupancy %
+    legend: OCCUPANCY_LEGEND,
   },
   admissions: {
     label: "New admissions", field: "new_admission", format: plain,
@@ -47,6 +64,11 @@ const METRICS = {
     label: "Deaths", field: "recent_deaths", format: plain,
     band: (v) => (v === 0 ? "good" : v <= 2 ? "warn" : "bad"),
     legend: ["None", "1–2", "3 or more"],
+  },
+  variance: {
+    label: "Budget variance", field: "budget_variance", format: variance,
+    band: (v) => (v == null ? "none" : v >= 0 ? "good" : v >= -2 ? "warn" : "bad"),
+    legend: ["Met (0% or above)", "Just below (0 to −2%)", "Below (under −2%)"],
   },
 };
 const METRIC_OPTIONS = Object.entries(METRICS).map(([key, metric]) => [key, metric.label]);
@@ -96,7 +118,7 @@ export default function YearMatrix({ result }) {
                 const value = figures[metric.field];
                 return (
                   <td key={month.month} className={`occ-matrix__cell ${month.is_partial ? "occ-matrix__now" : ""}`}>
-                    <span className={`occ-chip occ-chip--${metric.band(value)}`}>{metric.format(value)}</span>
+                    <span className={`occ-chip occ-chip--${metric.band(value, figures)}`}>{metric.format(value)}</span>
                   </td>
                 );
               })}

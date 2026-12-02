@@ -12,7 +12,9 @@
 //              summary's own Month / Year bar (summaryMonth).
 //   3c. Year:  POST /clinical/service_user_year (useYearKpis): the current financial year month by month, per home.
 //              One call feeds both MovementChart (all homes together) and YearMatrix (home by home).
-//   4. Body:   KpiCards on top, then HomeKpiTable, YearMatrix, MovementChart, and ServiceUserTable last.
+//   3d. Compare: POST /clinical/service_user_compare (useMonthCompare): this month vs last month, per home.
+//   4. Body:   KpiCards on top, then HomeKpiTable, MonthCompareTable, YearMatrix, MovementChart,
+//              and ServiceUserTable last.
 
 import { useState } from "react";
 import PageHeader from "../components/other/PageHeader";
@@ -21,6 +23,7 @@ import Loader from "../components/other/Loader";
 import KpiCards from "../components/occupancy/KpiCards";
 import MovementChart from "../components/occupancy/MovementChart";
 import HomeKpiTable from "../components/occupancy/HomeKpiTable";
+import MonthCompareTable from "../components/occupancy/MonthCompareTable";
 import ServiceUserTable from "../components/occupancy/ServiceUserTable";
 import YearMatrix from "../components/occupancy/YearMatrix";
 import { startingFilters, thisMonth } from "../utils/filterDates";
@@ -28,6 +31,7 @@ import { useMasterData } from "../hooks/useMasterData";
 import { useServiceUsers } from "../hooks/useServiceUsers";
 import { useHomeKpis } from "../hooks/useHomeKpis";
 import { useYearKpis } from "../hooks/useYearKpis";
+import { useMonthCompare } from "../hooks/useMonthCompare";
 import "../css/Occupancy.css";
 
 // Starts on the last 6 months and all care homes, like the marketing pages.
@@ -57,6 +61,9 @@ export default function Occupancy() {
   // ---- 3c. The financial year matrix: the current year (Apr – Mar), the same homes ----
   const yearKpis = useYearKpis(homeIds);                           // { data, loading, error }
 
+  // ---- 3d. This month vs last month: the same homes ----
+  const monthCompare = useMonthCompare(homeIds);                   // { data, loading, error }
+
   // ---- 4. The page body ----
   let body;
   if (master.loading) body = <Loader text="Loading care homes…" />;
@@ -68,6 +75,7 @@ export default function Occupancy() {
     <>
       <KpiCards kpi={serviceUsers.kpi} inPeriod={users.length} />
       <HomeKpiTable month={summaryMonth} onMonthChange={setSummaryMonth} result={homeKpis} />
+      <MonthCompareTable result={monthCompare} />
       <YearMatrix result={yearKpis} />
       <MovementChart result={yearKpis} />
       <ServiceUserTable users={users} />

@@ -65,13 +65,13 @@ function rateBand(value) {
   return "bad";
 }
 
-// Budget variance in percentage points: 3.4 → "+3.4 pp", -2 → "−2.0 pp", nothing → null (no budget for the month)
+// Budget variance in percentage points: 3.4 → "+3.4%", -2 → "−2.0%", nothing → null (no budget for the month)
 function niceVariance(value) {
   if (value == null) return null;
   const text = Math.abs(value).toFixed(1);
-  if (value > 0) return `+${text} pp`;
-  if (value < 0) return `−${text} pp`;   // a real minus sign, not a hyphen
-  return "0.0 pp";
+  if (value > 0) return `+${text}%`;
+  if (value < 0) return `−${text}%`;   // a real minus sign, not a hyphen
+  return "0.0%";
 }
 
 // Net movement colour: green when more arrived, red when more left, grey when even
@@ -103,9 +103,10 @@ const GROUPS = [
     title: "Capacity", note: "Monthly average",
     columns: [
       ["beds", "CQC beds", "Registered beds from the home's CQC record"],
-      ["budget", "Budgeted occ.", "Beds the budget expects to be in use this month (from Occupancy Budget in the admin panel)"],
       ["occupied", "Avg occupied", "Average beds in use per day: each resident's days in the home this month, added up, ÷ days in the month"],
       ["rate", "Occupancy %", "Avg occupied ÷ CQC beds"],
+      ["available", "Available beds", "CQC beds − avg occupied: the beds free on an average day"],
+      ["budget", "Budgeted occ.", "Beds the budget expects to be in use this month (from Occupancy Budget in the admin panel)"],
       ["variance", "Budget variance", "(Avg occupied − budgeted occ.) ÷ CQC beds, in percentage points. Met = at or above budget"],
     ],
   },
@@ -179,11 +180,14 @@ function FigureCells({ figures }) {
     <>
       {/* Capacity */}
       <td className="num grp">{niceNumber(figures.cqc_bed_count)}</td>
+      <td className="num occ-strong">{niceAverage(figures.occupancy)}</td>
+      <RateCell value={figures.occupancy_rate} />
+      <td className={`num ${figures.available_beds == null ? "occ-zero" : ""} ${figures.available_beds < 0 ? "occ-net--bad" : ""}`}>
+        {figures.available_beds == null ? "—" : niceAverage(figures.available_beds)}
+      </td>
       <td className={`num ${figures.beds_budget == null ? "occ-zero" : ""}`}>
         {figures.beds_budget == null ? "—" : niceNumber(figures.beds_budget)}
       </td>
-      <td className="num occ-strong">{niceAverage(figures.occupancy)}</td>
-      <RateCell value={figures.occupancy_rate} />
       <VarianceCell value={figures.budget_variance} />
       {/* Resident movement */}
       <Count value={figures.new_admission} className="grp" />

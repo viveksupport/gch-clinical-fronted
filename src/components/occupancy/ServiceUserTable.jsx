@@ -1,7 +1,7 @@
 // ServiceUserTable.jsx
 // The list of service users on the Occupancy page: everyone whose file overlaps the period.
-// A file status filter (All / Open / Closed), a closed category filter (closed_category from the API),
-// a suspended category filter (suspended_category from the API),
+// A file status filter (All / Open / Closed), a suspended filter (All / Yes / No, from suspended_status),
+// a closed category filter (closed_category from the API), a suspended category filter (suspended_category from the API),
 // a search box (home, name or reason) and pages of PAGE_SIZE rows, so long lists stay quick.
 //
 // Props:
@@ -40,6 +40,9 @@ function searchText(user) {
 // The file status choices in the dropdown above the list: [value, text]. "closed" includes the deceased.
 const STATUS_CHOICES = [["all", "All"], ["open", "Open"], ["closed", "Closed"]];
 
+// The suspended choices: [value, text]. "yes" = suspended_status is true now, "no" = it isn't.
+const SUSPENDED_CHOICES = [["all", "All"], ["yes", "Yes"], ["no", "No"]];
+
 // The closed categories the backend sorts closed_reason into (closed_category,
 // etl/clinical/transform/service_users_mapper.py CLOSED_CATEGORIES). Open files have none, so a category hides them.
 const CLOSED_CATEGORIES = ["Left", "Deceased-Expected", "Deceased-Unexpected", "Discharged", "Transferred", "Other"];
@@ -68,6 +71,7 @@ const REASON_OPTIONS = [["all", "All"], ...REASONS.map((category) => [category, 
 
 export default function ServiceUserTable({ users }) {
   const [status, setStatus] = useState("all");
+  const [suspended, setSuspended] = useState("all");
   const [closed, setClosed] = useState("all");
   const [reason, setReason] = useState("all");
   const [search, setSearch] = useState("");
@@ -82,9 +86,18 @@ export default function ServiceUserTable({ users }) {
     return STATUS_CHOICES.map(([value, text]) => [value, value === "all" ? text : `${text} (${counts[value].toLocaleString()})`]);
   }, [rows]);
 
+  // The suspended choices, each with how many rows it would show: "Yes (115)".
+  const suspendedOptions = useMemo(() => {
+    const yesCount = rows.filter((row) => row.user.suspended_status).length;
+    const counts = { all: rows.length, yes: yesCount, no: rows.length - yesCount };
+    return SUSPENDED_CHOICES.map(([value, text]) => [value, value === "all" ? text : `${text} (${counts[value].toLocaleString()})`]);
+  }, [rows]);
+
   const byStatus = status === "all" ? rows
     : rows.filter((row) => (row.user.file_status === "open") === (status === "open"));
-  const byClosed = closed === "all" ? byStatus : byStatus.filter((row) => row.user.closed_category === closed);
+  const bySuspended = suspended === "all" ? byStatus
+    : byStatus.filter((row) => Boolean(row.user.suspended_status) === (suspended === "yes"));
+  const byClosed = closed === "all" ? bySuspended : bySuspended.filter((row) => row.user.closed_category === closed);
   const byReason = reason === "all" ? byClosed : byClosed.filter((row) => row.reason === reason);
   const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const matching = words.length ? byReason.filter((row) => words.every((word) => row.text.includes(word))) : byReason;
@@ -95,6 +108,7 @@ export default function ServiceUserTable({ users }) {
 
   const onSearch = (event) => { setSearch(event.target.value); setPage(0); };
   const onStatus = (value) => { setStatus(value); setPage(0); };
+  const onSuspended = (value) => { setSuspended(value); setPage(0); };
   const onClosed = (value) => { setClosed(value); setPage(0); };
   const onReason = (value) => { setReason(value); setPage(0); };
 
@@ -117,6 +131,11 @@ export default function ServiceUserTable({ users }) {
           <span className="occ-filter__label">File status</span>
           <Dropdown className="pill" label="File status" value={status} active={status !== "all"}
             options={statusOptions} onChange={onStatus} />
+        </div>
+        <div className="occ-filter dd-host">
+          <span className="occ-filter__label">Suspended</span>
+          <Dropdown className="pill" label="Suspended" value={suspended} active={suspended !== "all"}
+            options={suspendedOptions} onChange={onSuspended} />
         </div>
         <div className="occ-filter occ-filter--wide dd-host">
           <span className="occ-filter__label">Suspended category</span>

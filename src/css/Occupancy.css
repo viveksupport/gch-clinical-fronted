@@ -40,10 +40,10 @@
 }
 
 /* ---------- KPI cards (KpiCards.jsx) ---------- */
-/* four cards a row on a wide screen, two on a tablet, one on a phone */
+/* five cards a row on a wide screen (two rows of five), two on a tablet, one on a phone */
 .occ-kpis {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0.85rem;
 }
 
@@ -400,7 +400,7 @@
 
 .occ-home-table {
   table-layout: fixed;                  /* the widths below are kept, whatever the numbers are */
-  min-width: 1560px;                  /* on a narrow screen the table scrolls sideways instead of squashing */
+  min-width: 1680px;                  /* on a narrow screen the table scrolls sideways instead of squashing */
   font-variant-numeric: tabular-nums;   /* every digit the same width, so columns line up */
 }
 
@@ -641,6 +641,45 @@
 .occ-home-table tfoot .occ-variance--below { --variance: oklch(0.75 0.15 25); }
 .occ-home-table tfoot .occ-variance__track { background: color-mix(in oklab, var(--sidebar-foreground) 20%, transparent); }
 .occ-home-table tfoot .occ-variance__track::after { background: color-mix(in oklab, var(--sidebar-foreground) 60%, transparent); }
+
+/* ---------- month-on-month comparison (MonthCompareTable.jsx) ---------- */
+/* it reuses .occ-home-table (header rows, group lines, dark total row); these rules adjust it */
+.occ-home-table.occ-compare { min-width: 1180px; }
+.occ-compare .occ-col-home  { width: 240px; }
+
+/* the care home name sits on the left, the figures in the middle */
+.occ-compare .occ-cmp__home { text-align: left; padding-left: 16px; }
+.occ-compare thead th.occ-cmp__home { vertical-align: middle; }
+
+/* the first group (Occupancy %) is lightly highlighted, as the headline figure */
+.occ-compare thead th.occ-cmp__lead { background: color-mix(in oklab, var(--primary) 8%, var(--table-header)); }
+.occ-compare thead .occ-group-row th.occ-cmp__lead .occ-grp__title { color: var(--primary); }
+
+/* this month: bold and coloured; last month: lighter, so the current figure reads first */
+.occ-compare td.occ-cmp__now  { font-weight: 700; color: var(--foreground); }
+.occ-compare td.occ-cmp__prev { color: var(--muted-foreground); }
+.occ-compare td.occ-cmp--good { color: var(--good); }
+.occ-compare td.occ-cmp--warn { color: var(--warn); }
+.occ-compare td.occ-cmp--bad  { color: var(--bad); }
+/* the Occupancy % cells (2nd and 3rd column) keep the light highlight down the table */
+.occ-compare tbody tr td:nth-child(2),
+.occ-compare tbody tr td:nth-child(3) { background: color-mix(in oklab, var(--primary) 3%, var(--card)); }
+
+/* on the dark All homes row: every figure light, last month a little fainter */
+.occ-compare tfoot td.occ-cmp__now  { color: var(--sidebar-foreground); }
+.occ-compare tfoot td.occ-cmp__prev { color: color-mix(in oklab, var(--sidebar-foreground) 65%, transparent); font-weight: 500; }
+
+/* "December 2026 (to date) vs November 2026" at the top right */
+.occ-cmp__months {
+  align-self: flex-start;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
 
 /* ---------- financial year matrix (YearMatrix.jsx) ---------- */
 
