@@ -1,0 +1,144 @@
+/* Wounds.css — the Wound Summary page (pages/Wounds.jsx, components/wounds).
+   Cards, list, filters and the base table come from Occupancy.css; this file styles the wound list's cells. */
+
+.wd-kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (max-width: 1280px) { .wd-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* ---------- the table ---------- */
+.wd-table {
+  --good: oklch(0.52 0.13 160);
+  --warn: oklch(0.66 0.15 65);
+  --bad: var(--destructive);
+  --mild: oklch(0.55 0.12 230);
+  min-width: 1560px;
+}
+.wd-table-wrap { max-height: 620px; }
+
+.wd-table th,
+.wd-table td { text-align: center; vertical-align: middle; }
+.wd-table .occ-left { text-align: left; }
+.wd-table td { padding: 10px 14px; }
+.wd-table tbody tr:nth-child(even) td { background: color-mix(in oklab, var(--primary) 1.5%, var(--card)); }
+.wd-table tbody tr:hover td { background: color-mix(in oklab, var(--primary) 5%, var(--card)); }
+
+/* two header rows stuck to the top: the groups (28px), then the column names under them */
+.wd-table thead tr.wd-groups th {
+  top: 0;
+  z-index: 3;
+  height: 28px;
+  padding: 0 14px;
+  line-height: 28px;
+  background: var(--card);
+  font-size: 0.62rem;
+  letter-spacing: 0.1em;
+}
+.wd-table thead tr:last-child th { top: 28px; z-index: 2; box-shadow: 0 -1px 0 var(--table-header); }
+.wd-table .wd-group { color: var(--primary); box-shadow: inset 0 -2px 0 color-mix(in oklab, var(--primary) 35%, var(--card)); }
+.wd-table .wd-group--next { box-shadow: inset 0 -2px 0 color-mix(in oklab, var(--primary) 35%, var(--card)), inset 1px 0 0 var(--border); }
+.wd-table td.wd-next { border-left: 1px solid var(--border); }
+.wd-table thead tr:last-child th.wd-next { box-shadow: inset 1px 0 0 var(--border), 0 -1px 0 var(--table-header); }
+
+/* the Resident column stays in view while the table scrolls sideways */
+.wd-table .wd-sticky { position: sticky; left: 0; z-index: 1; background: var(--card); box-shadow: inset -1px 0 0 var(--border); }
+.wd-table thead th.wd-sticky { z-index: 4; background: var(--table-header); }
+.wd-table thead tr.wd-groups th:first-child { position: sticky; left: 0; z-index: 4; }
+
+/* ---------- cells ---------- */
+.wd-main { display: block; font-weight: 600; color: var(--foreground); }
+.wd-sub  { display: block; margin-top: 1px; font-size: 0.7rem; font-weight: 400; color: var(--muted-foreground); }
+.wd-muted { color: color-mix(in oklab, var(--muted-foreground) 70%, var(--card)); }
+
+/* resident: initials in a soft circle, name, home underneath */
+.wd-person { display: flex; align-items: center; gap: 10px; min-width: 190px; }
+.wd-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--primary);
+  background: color-mix(in oklab, var(--primary) 12%, var(--card));
+}
+
+/* description: up to two lines, then "…" (the full text is in the tooltip) */
+.wd-desc {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-width: 240px;
+  max-width: 320px;
+  white-space: normal;
+  line-height: 1.35;
+  color: var(--muted-foreground);
+}
+
+/* status: a dot and a word */
+.wd-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--tone);
+  background: color-mix(in oklab, var(--tone) 11%, var(--card));
+}
+.wd-status i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.wd-status--open   { --tone: var(--warn); }
+.wd-status--closed { --tone: var(--good); }
+
+/* progression: an arrow and the word */
+.wd-prog { display: inline-flex; align-items: center; gap: 5px; font-size: 0.74rem; font-weight: 600; color: var(--tone); }
+.wd-prog--good  { --tone: var(--good); }
+.wd-prog--bad   { --tone: var(--bad); }
+.wd-prog--plain { --tone: var(--muted-foreground); font-weight: 500; }
+
+/* new: a small blue pill for Yes, quiet text for No */
+.wd-new {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--magenta);
+  background: color-mix(in oklab, var(--magenta) 11%, var(--card));
+}
+
+/* Waterlow: the score in a coloured box, the band and a four-step meter beside it */
+.wd-risk { display: inline-flex; align-items: center; gap: 8px; text-align: left; }
+.wd-risk b {
+  min-width: 30px;
+  padding: 4px 6px;
+  border-radius: 7px;
+  font-size: 0.82rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--tone);
+  background: color-mix(in oklab, var(--tone) 13%, var(--card));
+}
+.wd-risk__text { display: flex; flex-direction: column; gap: 4px; font-size: 0.68rem; color: var(--muted-foreground); }
+.wd-meter { display: flex; gap: 2px; }
+.wd-meter i { width: 14px; height: 4px; border-radius: 2px; background: var(--border); }
+.wd-meter i.on { background: var(--tone); }
+.wd-risk--good { --tone: var(--good); }
+.wd-risk--mild { --tone: var(--mild); }
+.wd-risk--warn { --tone: var(--warn); }
+.wd-risk--bad  { --tone: var(--bad); }
+
+/* duration: long-standing wounds (12+ weeks) in amber */
+.wd-days { font-variant-numeric: tabular-nums; }
+.wd-days--long { font-weight: 700; color: var(--warn); }
+
+.wd-reason { text-transform: capitalize; }
+
+/* next review: the date with "In 3 days" / "2 days overdue" under it */
+.wd-review--soon .wd-sub { color: var(--warn); font-weight: 600; }
+.wd-review--late .wd-main,
+.wd-review--late .wd-sub { color: var(--bad); }
+.wd-review--late .wd-sub { font-weight: 600; }

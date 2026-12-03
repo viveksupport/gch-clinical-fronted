@@ -407,7 +407,6 @@
 /* fixed widths for the text columns and the occupancy bar; the number columns share the rest */
 .occ-home-table .occ-col-home   { width: 210px; }
 .occ-home-table .occ-col-rating { width: 180px; }   /* fits "Requires improvement" with its dot */
-.occ-home-table .occ-col-rate   { width: 136px; }   /* fits the bar + "100.0%" */
 .occ-home-table .occ-col-variance { width: 150px; }  /* fits the bar + "−25.2 pp" */
 
 /* the occupancy cell never spills into the next column */
@@ -495,38 +494,13 @@
 .occ-net--bad  { color: var(--bad) !important; }
 .occ-net--zero { color: var(--muted-foreground) !important; }
 
-/* occupancy %: a thin bar with the number beside it */
+/* occupancy %: the number in its RAG colour (--rate is also used by the legend's squares) */
 .occ-rate--good { --rate: var(--good); }
 .occ-rate--warn { --rate: var(--warn); }
 .occ-rate--bad  { --rate: var(--bad); }
 .occ-rate--none { --rate: var(--muted-foreground); }
 
 .occ-rate {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-}
-
-.occ-rate__track {
-  width: 36px;
-  flex: none;
-  height: 5px;
-  border-radius: 999px;
-  background: var(--muted);
-  overflow: hidden;
-}
-
-.occ-rate__fill {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: var(--rate);
-}
-
-.occ-rate__text {
-  min-width: 48px;                /* fits "100.0%", so every bar starts at the same point */
-  text-align: right;
   font-weight: 600;
   color: var(--rate);
 }
@@ -593,8 +567,7 @@
 .occ-home-table tfoot .occ-foot-note { color: var(--sidebar-primary); font-weight: 600; }
 .occ-home-table tfoot .occ-zero,
 .occ-home-table tfoot [class*="occ-net--"] { color: var(--sidebar-foreground) !important; }
-.occ-home-table tfoot .occ-rate__track { background: color-mix(in oklab, var(--sidebar-foreground) 20%, transparent); }
-.occ-home-table tfoot .occ-rate__text { color: var(--sidebar-foreground); }
+.occ-home-table tfoot .occ-rate { color: var(--sidebar-foreground); }
 
 /* budget variance: a bar from a centre line + the points; green when the budget is met, red when below it */
 .occ-variance {
@@ -826,11 +799,7 @@
 .occ-chart__bars { transition: opacity 160ms ease; }
 .occ-chart__svg.is-focus .occ-chart__month:not(.is-hovered) .occ-chart__bars { opacity: 0.35; }
 
-/* the months still to come: light diagonal lines and a quiet label */
-.occ-chart__hatch { stroke: var(--border); stroke-width: 1.5; }
-.occ-chart__future text { font-size: 10.5px; font-weight: 600; letter-spacing: 0.04em; text-anchor: middle; fill: var(--muted-foreground); }
-
-/* the financial year so far, at the right of the card's title */
+/* the period's totals, at the right of the card's title */
 .occ-stats { display: flex; gap: 8px; margin: 0; }
 .occ-stat {
   min-width: 104px;

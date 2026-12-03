@@ -1,0 +1,43 @@
+/* Infections.css — the Infection Register page (pages/Infections.jsx, components/infections).
+   Cards, list and table come from Occupancy.css, the shared list cells (.wd-) from Wounds.css;
+   this file adds the infection-only cells. */
+
+.in-table { min-width: 1600px; }
+
+/* source: an icon and a word; only home-acquired carries colour, so those rows stand out down the column */
+.in-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.in-source svg { opacity: 0.8; }
+.in-source--home { color: var(--foreground); font-weight: 600; }
+.in-source--home svg { color: var(--bad); opacity: 1; }
+
+/* barrier nursing: a small outlined alert badge, quiet dash otherwise */
+.in-barrier {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border: 1px solid color-mix(in oklab, var(--bad) 35%, var(--card));
+  border-radius: 6px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--bad);
+  background: color-mix(in oklab, var(--bad) 6%, var(--card));
+}
+
+/* antibiotics: the course dates, then a status dot, the course length and in / outside the period */
+.in-course { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; }
+.in-course__dates { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--foreground); }
+.in-course__meta { display: inline-flex; align-items: center; gap: 6px; font-size: 0.68rem; color: var(--muted-foreground); }
+.in-course__meta i { width: 6px; height: 6px; border-radius: 50%; background: var(--border); }
+.in-course__meta i.is-active { background: var(--warn); box-shadow: 0 0 0 3px color-mix(in oklab, var(--warn) 18%, transparent); }
+
+/* duration: "so far" sits under the days while open */
+.in-table .wd-days .wd-sub { font-weight: 400; color: var(--muted-foreground); }

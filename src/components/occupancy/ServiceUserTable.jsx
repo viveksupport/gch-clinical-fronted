@@ -1,11 +1,14 @@
 // ServiceUserTable.jsx
 // The list of service users on the Occupancy page: everyone whose file overlaps the period.
-// A file status filter (All / Open / Closed), a suspended filter (All / Yes / No, from suspended_status),
+// A file status filter (All / Open / Closed), a movement filter (All / Admitted / Discharged in the period),
+// a suspended filter (All / Yes / No, from suspended_status),
 // a closed category filter (closed_category from the API), a suspended category filter (suspended_category from the API),
 // a search box (home, name or reason) and pages of PAGE_SIZE rows, so long lists stay quick.
 //
 // Props:
-//   users = the period's service users (straight from the API): [{ care_home_name, user_id, first_name, ..., file_status, closed_reason }]
+//   users     = the period's service users (straight from the API): [{ care_home_name, user_id, first_name, ..., file_status, closed_reason }]
+//   startDate = the period's first day, "2026-12-01" (the filter bar's From)
+//   endDate   = the period's last day, "2026-12-31" (the filter bar's To; counted only up to today, like the API)
 
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, CircleCheck, CirclePause, Search } from "lucide-react";
@@ -40,6 +43,22 @@ function searchText(user) {
 // The file status choices in the dropdown above the list: [value, text]. "closed" includes the deceased.
 const STATUS_CHOICES = [["all", "All"], ["open", "Open"], ["closed", "Closed"]];
 
+// The movement choices: [value, text], the same rules as the New admissions and Discharges cards:
+//   "admitted"   = move_in_date inside the period
+//   "discharged" = file_closed inside the period, any reason (deaths included)
+const MOVEMENT_CHOICES = [["all", "All"], ["admitted", "Admitted"], ["discharged", "Discharged"]];
+
+// Today as "YYYY-MM-DD" (local time), so the period never runs past today
+function todayText() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+// Is a "YYYY-MM-DD" date inside the period (both ends included)? Text compares like dates in this format.
+function inPeriod(dateText, startDate, endDate) {
+  return Boolean(dateText) && dateText >= startDate && dateText <= endDate;
+}
+
 // The suspended choices: [value, text]. "yes" = suspended_status is true now, "no" = it isn't.
 const SUSPENDED_CHOICES = [["all", "All"], ["yes", "Yes"], ["no", "No"]];
 
@@ -69,21 +88,40 @@ function reasonOf(user) {
 // The suspended category choices in the dropdown: [value, text].
 const REASON_OPTIONS = [["all", "All"], ...REASONS.map((category) => [category, category])];
 
-export default function ServiceUserTable({ users }) {
+export default function ServiceUserTable({ users, startDate, endDate }) {
   const [status, setStatus] = useState("all");
+  const [movement, setMovement] = useState("all");
   const [suspended, setSuspended] = useState("all");
   const [closed, setClosed] = useState("all");
   const [reason, setReason] = useState("all");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
 
-  const rows = useMemo(() => users.map((user) => ({ user, text: searchText(user), reason: reasonOf(user) })), [users]);
+  // The period's last day, never after today (the API counts the same way)
+  const lastDay = endDate && endDate < todayText() ? endDate : todayText();
+
+  const rows = useMemo(() => users.map((user) => ({
+    user,
+    text: searchText(user),
+    reason: reasonOf(user),
+    admitted: inPeriod(user.move_in_date, startDate, lastDay),     // moved in during the period
+    discharged: inPeriod(user.file_closed, startDate, lastDay),    // file closed during the period
+  })), [users, startDate, lastDay]);
 
   // The file status choices, each with how many rows it would show: "Open (2,656)".
   const statusOptions = useMemo(() => {
     const openCount = rows.filter((row) => row.user.file_status === "open").length;
     const counts = { all: rows.length, open: openCount, closed: rows.length - openCount };
     return STATUS_CHOICES.map(([value, text]) => [value, value === "all" ? text : `${text} (${counts[value].toLocaleString()})`]);
+  }, [rows]);
+
+  // The movement choices, each with how many rows it would show: "Admitted (5)".
+  const movementOptions = useMemo(() => {
+    const counts = {
+      admitted: rows.filter((row) => row.admitted).length,
+      discharged: rows.filter((row) => row.discharged).length,
+    };
+    return MOVEMENT_CHOICES.map(([value, text]) => [value, value === "all" ? text : `${text} (${counts[value].toLocaleString()})`]);
   }, [rows]);
 
   // The suspended choices, each with how many rows it would show: "Yes (115)".
@@ -95,8 +133,9 @@ export default function ServiceUserTable({ users }) {
 
   const byStatus = status === "all" ? rows
     : rows.filter((row) => (row.user.file_status === "open") === (status === "open"));
-  const bySuspended = suspended === "all" ? byStatus
-    : byStatus.filter((row) => Boolean(row.user.suspended_status) === (suspended === "yes"));
+  const byMovement = movement === "all" ? byStatus : byStatus.filter((row) => row[movement]);   // row.admitted / row.discharged
+  const bySuspended = suspended === "all" ? byMovement
+    : byMovement.filter((row) => Boolean(row.user.suspended_status) === (suspended === "yes"));
   const byClosed = closed === "all" ? bySuspended : bySuspended.filter((row) => row.user.closed_category === closed);
   const byReason = reason === "all" ? byClosed : byClosed.filter((row) => row.reason === reason);
   const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -109,6 +148,7 @@ export default function ServiceUserTable({ users }) {
   const onSearch = (event) => { setSearch(event.target.value); setPage(0); };
   const onStatus = (value) => { setStatus(value); setPage(0); };
   const onSuspended = (value) => { setSuspended(value); setPage(0); };
+  const onMovement = (value) => { setMovement(value); setPage(0); };
   const onClosed = (value) => { setClosed(value); setPage(0); };
   const onReason = (value) => { setReason(value); setPage(0); };
 
@@ -131,6 +171,11 @@ export default function ServiceUserTable({ users }) {
           <span className="occ-filter__label">File status</span>
           <Dropdown className="pill" label="File status" value={status} active={status !== "all"}
             options={statusOptions} onChange={onStatus} />
+        </div>
+        <div className="occ-filter dd-host">
+          <span className="occ-filter__label">Movement</span>
+          <Dropdown className="pill" label="Movement" value={movement} active={movement !== "all"}
+            options={movementOptions} onChange={onMovement} />
         </div>
         <div className="occ-filter dd-host">
           <span className="occ-filter__label">Suspended</span>
@@ -162,7 +207,8 @@ export default function ServiceUserTable({ users }) {
               <th className="occ-left">Name</th>
               <th>Home</th>
               <th>Status</th>
-              <th>Opened</th>
+              {/* move_in_date: the day they moved in, the date New admissions and the Admitted filter use */}
+              <th>Moved in</th>
               <th>Closed</th>
               <th>Closed category</th>
               <th>Closed reason</th>
@@ -184,7 +230,7 @@ export default function ServiceUserTable({ users }) {
                     {statusText(user.file_status)}
                   </span>
                 </td>
-                <td>{niceDate(user.file_opened)}</td>
+                <td>{niceDate(user.move_in_date)}</td>
                 <td>{niceDate(user.file_closed)}</td>
                 <td>{user.closed_category || "—"}</td>
                 <td className="occ-reason" title={user.closed_reason || undefined}>{user.closed_reason || "—"}</td>

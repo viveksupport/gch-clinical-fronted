@@ -141,15 +141,11 @@ function Count({ value, className = "" }) {
   return <td className={`num ${className} ${value ? "" : "occ-zero"}`}>{niceNumber(value)}</td>;
 }
 
-// Occupancy %: a thin bar (filled up to the %) with the number beside it
+// Occupancy %: the number, coloured by its RAG band (green / amber / red)
 function RateCell({ value }) {
-  const width = value == null ? 0 : Math.min(value, 100);
   return (
     <td className="num">
-      <span className={`occ-rate occ-rate--${rateBand(value)}`}>
-        <span className="occ-rate__track"><span className="occ-rate__fill" style={{ width: `${width}%` }} /></span>
-        <span className="occ-rate__text">{nicePercent(value)}</span>
-      </span>
+      <span className={`occ-rate occ-rate--${rateBand(value)}`}>{nicePercent(value)}</span>
     </td>
   );
 }

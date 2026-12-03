@@ -1,13 +1,15 @@
 // MovementChart.jsx
-// Resident movement over the current financial year (Apr – Mar), for all the selected homes together:
+// Resident movement over the filter bar's date range, split into months, for all the selected homes together:
 //   1. Admissions and discharges: two bars per month, side by side.
 //   2. Net movement (admissions − discharges): one bar per month, up for a gain, down for a loss.
-// The header adds the year so far (admissions, discharges, net). Bars grow in when the chart first appears;
+// Discharges = files closed in the month for any reason, deaths included (recent_discharge from the API).
+// The header adds the range's totals (admissions, discharges, net). Bars grow in when the chart first appears;
 // hovering a month brings it forward in both charts (the others fade back) and shows its numbers beside it.
-// Months still to come are shaded and labelled. Drawn as plain SVG (no chart library), sized to the card's width.
+// The first and last months can be part-months; the hover box shows their dates. Drawn as plain SVG (no chart
+// library), sized to the card's width.
 //
 // Props:
-//   result = useYearKpis(): { data: the API reply or null, loading, error }   (the same data as YearMatrix)
+//   result = useMovement(): { data: the API reply or null, loading, error }
 
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { TrendingUp } from "lucide-react";
@@ -26,6 +28,8 @@ function niceScale(largest) {
 const ticks = (from, to, step) => Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) => from + i * step);
 // "2026-11-27" → "27 Nov"
 const shortDate = (text) => new Date(`${text}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+// "2026-11-27" → "27 Nov 2026"
+const longDate = (text) => new Date(`${text}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const signed = (value) => (value > 0 ? `+${value.toLocaleString()}` : value < 0 ? `−${Math.abs(value).toLocaleString()}` : "0");
 const netClass = (value) => (value > 0 ? "occ-net--good" : value < 0 ? "occ-net--bad" : "occ-net--zero");
 
@@ -63,36 +67,22 @@ function Gradients({ id }) {
           <stop offset="100%" style={{ stopColor: colour, stopOpacity: 0.72 }} />
         </linearGradient>
       ))}
-      {/* light diagonal lines for the months still to come */}
-      <pattern id={`${id}-future`} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-        <line x1="0" y1="0" x2="0" y2="8" className="occ-chart__hatch" />
-      </pattern>
     </defs>
   );
 }
 
-// One chart: the y grid and labels, the month names, the shaded months to come, and a hover target per month.
+// One chart: the y grid and labels, the month names, and a hover target per month.
 // bars(figures, x, band, y, fill) draws a month's bars; fill(name) gives a bar colour's gradient.
-function Chart({ id, width, height, months, scale, hovered, onHover, bars, label, futureLabel }) {
+function Chart({ id, width, height, months, scale, hovered, onHover, bars, label }) {
   const plotW = Math.max(width - PAD.left - PAD.right, 0);
   const plotH = height - PAD.top - PAD.bottom;
   const band = plotW / months.length;                        // each month's slot
   const y = (value) => PAD.top + ((scale.max - value) / (scale.max - scale.min)) * plotH;
   const fill = (name) => `url(#${id}-${name})`;
-  const firstFuture = months.findIndex((month) => month.is_future);
 
   return (
     <svg width={width} height={height} role="img" aria-label={label} className={`occ-chart__svg${hovered != null ? " is-focus" : ""}`}>
       <Gradients id={id} />
-      {firstFuture >= 0 && (
-        <g className="occ-chart__future">
-          <rect x={PAD.left + firstFuture * band} y={PAD.top} width={(months.length - firstFuture) * band} height={plotH}
-            fill={`url(#${id}-future)`} />
-          {futureLabel && (
-            <text x={PAD.left + ((firstFuture + months.length) / 2) * band} y={PAD.top + 16}>Months to come</text>
-          )}
-        </g>
-      )}
       {ticks(scale.min, scale.max, scale.step).map((value) => (
         <g key={value}>
           <line x1={PAD.left} x2={width - PAD.right} y1={y(value)} y2={y(value)}
@@ -105,15 +95,13 @@ function Chart({ id, width, height, months, scale, hovered, onHover, bars, label
         return (
           <g key={month.month} className={`occ-chart__month${hovered === index ? " is-hovered" : ""}`} style={{ "--i": index }}>
             {hovered === index && <rect x={x} y={PAD.top} width={band} height={plotH} rx="6" className="occ-chart__hover" />}
-            {month.figures && <g className="occ-chart__bars">{bars(month.figures, x, band, y, fill)}</g>}
+            <g className="occ-chart__bars">{bars(month, x, band, y, fill)}</g>
             <text x={x + band / 2} y={height - 8} className={`occ-chart__xlabel${month.is_partial ? " occ-chart__xlabel--now" : ""}`}>
-              {month.month_name}
+              {month.label}
             </text>
             {/* the hover target: the whole month slot, bigger than the bars */}
-            {month.figures && (
-              <rect x={x} y={PAD.top} width={band} height={plotH} fill="transparent"
-                onMouseEnter={() => onHover(index)} onMouseLeave={() => onHover(null)} />
-            )}
+            <rect x={x} y={PAD.top} width={band} height={plotH} fill="transparent"
+              onMouseEnter={() => onHover(index)} onMouseLeave={() => onHover(null)} />
           </g>
         );
       })}
@@ -127,25 +115,32 @@ export default function MovementChart({ result }) {
   const [hovered, setHovered] = useState(null);   // the month index under the mouse, in either chart
   const reply = result.data;
 
-  // The 12 months, each with the portfolio's figures (none for months still to come)
-  const figuresByMonth = Object.fromEntries((reply?.portfolio.months ?? []).map((month) => [month.month, month]));
-  const months = (reply?.months ?? []).map((month) => ({ ...month, figures: figuresByMonth[month.month] }));
-  const withData = months.filter((month) => month.figures);
+  // The range's months; when the range crosses a year, each January (and the first month) shows its year: "Jan 27"
+  const crossesYear = new Set((reply?.months ?? []).map((month) => month.year)).size > 1;
+  const months = (reply?.months ?? []).map((month, index) => ({
+    ...month,
+    label: crossesYear && (index === 0 || month.month_name === "Jan") ? `${month.month_name} ${String(month.year).slice(2)}` : month.month_name,
+  }));
 
-  // The year so far, for the header
-  const yearSoFar = (field) => withData.reduce((sum, month) => sum + month.figures[field], 0);
-  const admissions = yearSoFar("new_admission");
-  const discharges = yearSoFar("recent_discharge");
-  const net = admissions - discharges;
+  // The whole range, for the header
+  const admissions = reply?.total.new_admission ?? 0;
+  const discharges = reply?.total.recent_discharge ?? 0;
+  const net = reply?.total.net_movement ?? 0;
 
-  const largest = Math.max(0, ...withData.flatMap((m) => [m.figures.new_admission, m.figures.recent_discharge]));
+  // "Sep 2026 – Dec 2026", or one month: "Dec 2026"
+  const first = months[0];
+  const last = months[months.length - 1];
+  const rangeName = !first ? "" : first === last ? `${first.month_name} ${first.year}`
+    : `${first.month_name} ${first.year} – ${last.month_name} ${last.year}`;
+
+  const largest = Math.max(0, ...months.flatMap((m) => [m.new_admission, m.recent_discharge]));
   const movementScale = { min: 0, ...niceScale(largest) };
   // room above the tallest bar for its value label
   if (largest > movementScale.max - movementScale.step * 0.4) movementScale.max += movementScale.step;
   // Net movement: the step comes from the whole range (gains + losses), so there are about 5 gridlines in all,
   // not a line for every unit; then each side is only as deep as its own biggest value
   // (+3 and −4 give +4 .. −6 in steps of 2, not +3 .. −5 in steps of 1)
-  const nets = withData.map((m) => m.figures.net_movement);
+  const nets = months.map((m) => m.net_movement);
   const biggestGain = Math.max(0, ...nets);
   const biggestLoss = Math.max(0, ...nets.map((value) => -value));
   const { step: netStep } = niceScale(biggestGain + biggestLoss);
@@ -195,9 +190,9 @@ export default function MovementChart({ result }) {
   const tipX = slotRight + 8 + TIP_WIDTH <= width ? slotRight + 8 : PAD.left + hovered * band - 8 - TIP_WIDTH;
 
   let content;
-  if (result.loading) content = <p className="occ-none">Loading the financial year…</p>;
-  else if (result.error) content = <p className="occ-none">Could not load the financial year ({result.error}).</p>;
-  else if (!reply || withData.length === 0) content = <p className="occ-none">No movement to show.</p>;
+  if (result.loading) content = <p className="occ-none">Loading resident movement…</p>;
+  else if (result.error) content = <p className="occ-none">Could not load resident movement ({result.error}).</p>;
+  else if (!reply || months.length === 0) content = <p className="occ-none">No movement to show.</p>;
   else content = width > 0 && (
     <>
       <div className="occ-chart__legend" aria-hidden="true">
@@ -206,18 +201,18 @@ export default function MovementChart({ result }) {
       </div>
       <div className="occ-chart__plots">
         <Chart id={`${id}a`} width={width} height={230} months={months} scale={movementScale} hovered={hovered} onHover={setHovered}
-          bars={movementBars} futureLabel label="Admissions and discharges per month, this financial year" />
+          bars={movementBars} label="Admissions and discharges per month, for the selected period" />
 
         <h3 className="occ-chart__title">Net movement <span>admissions − discharges · up = gain, down = loss</span></h3>
         <Chart id={`${id}b`} width={width} height={170} months={months} scale={netScale} hovered={hovered} onHover={setHovered}
-          bars={netBars} label="Net movement per month, this financial year" />
+          bars={netBars} label="Net movement per month, for the selected period" />
 
         {tip && (
           <div className="occ-chart__tip" style={{ left: tipX, width: TIP_WIDTH }} role="status">
-            <strong>{tip.month_name} {tip.month.slice(0, 4)}{tip.is_partial ? ` (to ${shortDate(reply.data_until)})` : ""}</strong>
-            <span><i className="occ-chart__key--in" /> Admissions <b>{tip.figures.new_admission}</b></span>
-            <span><i className="occ-chart__key--out" /> Discharges <b>{tip.figures.recent_discharge}</b></span>
-            <span className="occ-chart__tip-net">Net movement <b className={netClass(tip.figures.net_movement)}>{signed(tip.figures.net_movement)}</b></span>
+            <strong>{tip.month_name} {tip.year}{tip.is_partial ? ` (${shortDate(tip.start_date)} – ${shortDate(tip.end_date)})` : ""}</strong>
+            <span><i className="occ-chart__key--in" /> Admissions <b>{tip.new_admission}</b></span>
+            <span><i className="occ-chart__key--out" /> Discharges <b>{tip.recent_discharge}</b></span>
+            <span className="occ-chart__tip-net">Net movement <b className={netClass(tip.net_movement)}>{signed(tip.net_movement)}</b></span>
           </div>
         )}
       </div>
@@ -225,14 +220,14 @@ export default function MovementChart({ result }) {
   );
 
   return (
-    <section className="occ-card occ-list occ-summary occ-movement" aria-label="Resident movement this financial year">
+    <section className="occ-card occ-list occ-summary occ-movement" aria-label="Resident movement for the selected period">
       <div className="occ-list__head">
         <div>
-          <h2 className="occ-title"><TrendingUp size={16} aria-hidden="true" /> Resident movement (Apr – Mar)</h2>
-          <p>Admissions and discharges each month, and the net change, for the selected homes together</p>
+          <h2 className="occ-title"><TrendingUp size={16} aria-hidden="true" /> Resident movement{rangeName && ` (${rangeName})`}</h2>
+          <p>Admissions and discharges each month, and the net change, for the selected homes and period</p>
         </div>
-        {withData.length > 0 && (
-          <dl className="occ-stats" aria-label="Financial year so far">
+        {months.length > 0 && (
+          <dl className="occ-stats" aria-label="The selected period">
             <div className="occ-stat">
               <dt><i className="occ-chart__key--in" /> Admissions</dt>
               <dd>{admissions.toLocaleString()}</dd>
@@ -251,8 +246,8 @@ export default function MovementChart({ result }) {
       <div className="occ-chart" ref={plotRef}>{content}</div>
       {reply && (
         <div className="occ-card-foot">
-          <span>Totals above are the financial year so far. Hover a month for its numbers.</span>
-          <strong>FY {reply.financial_year}</strong>
+          <span>Totals above are for the selected period (up to today). Discharges include every reason a file closed, deaths included. Hover a month for its numbers.</span>
+          <strong>{longDate(reply.start_date)} – {longDate(reply.end_date)}</strong>
         </div>
       )}
     </section>

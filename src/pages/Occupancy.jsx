@@ -10,8 +10,10 @@
 //              plus kpi_count (the KPI cards' numbers for the same homes and period).
 //   3b. Summary: POST /clinical/service_user_month (useHomeKpis): each care home's KPIs for ONE month, picked in the
 //              summary's own Month / Year bar (summaryMonth).
-//   3c. Year:  POST /clinical/service_user_year (useYearKpis): the current financial year month by month, per home.
-//              One call feeds both MovementChart (all homes together) and YearMatrix (home by home).
+//   3c. Year:  POST /clinical/service_user_year (useYearKpis): the current financial year month by month, per home
+//              (YearMatrix).
+//   3e. Movement: POST /clinical/service_user_movement (useMovement): admissions and discharges for the filter bar's
+//              period, month by month, all homes together (MovementChart).
 //   3d. Compare: POST /clinical/service_user_compare (useMonthCompare): this month vs last month, per home.
 //   4. Body:   KpiCards on top, then HomeKpiTable, MonthCompareTable, YearMatrix, MovementChart,
 //              and ServiceUserTable last.
@@ -32,6 +34,7 @@ import { useServiceUsers } from "../hooks/useServiceUsers";
 import { useHomeKpis } from "../hooks/useHomeKpis";
 import { useYearKpis } from "../hooks/useYearKpis";
 import { useMonthCompare } from "../hooks/useMonthCompare";
+import { useMovement } from "../hooks/useMovement";
 import "../css/Occupancy.css";
 
 // Starts on the last 6 months and all care homes, like the marketing pages.
@@ -64,6 +67,9 @@ export default function Occupancy() {
   // ---- 3d. This month vs last month: the same homes ----
   const monthCompare = useMonthCompare(homeIds);                   // { data, loading, error }
 
+  // ---- 3e. Resident movement: the filter bar's period, split into months, the same homes ----
+  const movement = useMovement(filters.startDate, filters.endDate, homeIds);   // { data, loading, error }
+
   // ---- 4. The page body ----
   let body;
   if (master.loading) body = <Loader text="Loading care homes…" />;
@@ -77,8 +83,8 @@ export default function Occupancy() {
       <HomeKpiTable month={summaryMonth} onMonthChange={setSummaryMonth} result={homeKpis} />
       <MonthCompareTable result={monthCompare} />
       <YearMatrix result={yearKpis} />
-      <MovementChart result={yearKpis} />
-      <ServiceUserTable users={users} />
+      <MovementChart result={movement} />
+      <ServiceUserTable users={users} startDate={filters.startDate} endDate={filters.endDate} />
     </>
   );
 
