@@ -1,10 +1,15 @@
 // WoundTable.jsx
 // The list of wounds on the Wound Summary page: every wound open at some point in the period.
-// Filters like the Service users list: Status (All / Open / Closed), Movement (All / New / Closed in period)
-// and Wound type, each with how many rows it would show, a search box and pages of PAGE_SIZE rows.
+// Filters like the Service users list: Status (All / Open / Closed), Movement (All / New / Closed in period),
+// Wound type, Review and Treatment (All / Overdue / Upcoming), each with how many rows it would show,
+// a search box and pages of PAGE_SIZE rows.
 //
 // Props:
-//   wounds = the period's wounds (straight from the API's data)
+//   wounds  = the period's wounds (straight from the API's data)
+//   kpi     = the API's kpi_count: the Status and Movement dropdown counts (open_wounds, active_wounds,
+//             new_wounds, closed_wounds)
+//   actions = the breakdown API's review_treatment_count: the Review and Treatment dropdown counts
+//             (due_review, upcoming_review, due_treatment, upcoming_treatment), or null while loading
 
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Minus, Search, TrendingDown, TrendingUp } from "lucide-react";
@@ -21,6 +26,10 @@ const STATUS_CHOICES = [["all", "All"], ["open", "Open"], ["closed", "Closed"]];
 //   "new"    = is_new (recorded inside the period)
 //   "closed" = is_closed_in_period (closed inside the period)
 const MOVEMENT_CHOICES = [["all", "All"], ["new", "New in period"], ["closed", "Closed in period"]];
+
+// The review / treatment choices: [value, text], matched against each row's review_status / treatment_status
+// from the backend ("overdue" = the date has passed, "upcoming" = still to come; open wounds only)
+const DUE_CHOICES = [["all", "All"], ["overdue", "Overdue"], ["upcoming", "Upcoming"]];
 
 // The text a row is searched by
 function searchText(row) {
@@ -77,37 +86,46 @@ function Duration({ days }) {
   );
 }
 
-// Next review: the date, with "In 3 days" / "2 days overdue" under it. Closed wounds need no review, so "—".
-function NextReview({ wound }) {
-  if (!wound.is_open || !wound.next_review_date) return <span className="wd-muted">—</span>;
-  const days = daysFromToday(wound.next_review_date);
-  const tone = wound.is_overdue_review ? "late" : days <= 7 ? "soon" : "ok";
+// Next review / next treatment: the date, with "In 3 days" / "2 days overdue" under it.
+// status = the row's review_status / treatment_status from the backend: "overdue", "upcoming", or null
+// (closed, or no date: shown as "—"). Overdue is red, due within a week amber.
+function NextDate({ date, status }) {
+  if (!status || !date) return <span className="wd-muted">—</span>;
+  const days = daysFromToday(date);
+  const tone = status === "overdue" ? "late" : days <= 7 ? "soon" : "ok";
   return (
     <span className={`wd-review wd-review--${tone}`}>
-      <span className="wd-main">{niceDate(wound.next_review_date)}</span>
+      <span className="wd-main">{niceDate(date)}</span>
       <span className="wd-sub">{reviewNote(days)}</span>
     </span>
   );
 }
 
-export default function WoundTable({ wounds }) {
+export default function WoundTable({ wounds, kpi, actions }) {
   const [status, setStatus] = useState("all");
   const [movement, setMovement] = useState("all");
   const [woundType, setWoundType] = useState("all");
+  const [review, setReview] = useState("all");
+  const [treatment, setTreatment] = useState("all");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
 
   const rows = useMemo(() => wounds.map((wound) => ({ wound, text: searchText(wound) })), [wounds]);
 
-  const statusOptions = useMemo(() => {
-    const open = rows.filter((row) => row.wound.is_open).length;
-    return withCount(STATUS_CHOICES, { open, closed: rows.length - open });
-  }, [rows]);
+  // The dropdown counts come from the backend's kpi_count, so they always match the KPI cards
+  const statusOptions = withCount(STATUS_CHOICES, {
+    open: kpi?.open_wounds,
+    closed: kpi ? kpi.active_wounds - kpi.open_wounds : 0,
+  });
 
-  const movementOptions = useMemo(() => withCount(MOVEMENT_CHOICES, {
-    new: rows.filter((row) => row.wound.is_new).length,
-    closed: rows.filter((row) => row.wound.is_closed_in_period).length,
-  }), [rows]);
+  const movementOptions = withCount(MOVEMENT_CHOICES, {
+    new: kpi?.new_wounds,
+    closed: kpi?.closed_wounds,
+  });
+
+  // The review / treatment counts come from the backend's review_treatment_count (the Clinical actions panel's numbers)
+  const reviewOptions = withCount(DUE_CHOICES, { overdue: actions?.due_review, upcoming: actions?.upcoming_review });
+  const treatmentOptions = withCount(DUE_CHOICES, { overdue: actions?.due_treatment, upcoming: actions?.upcoming_treatment });
 
   // The wound types in this period's data, A–Z, each with its count
   const typeOptions = useMemo(() => {
@@ -124,8 +142,10 @@ export default function WoundTable({ wounds }) {
   const byMovement = movement === "all" ? byStatus
     : byStatus.filter((row) => (movement === "new" ? row.wound.is_new : row.wound.is_closed_in_period));
   const byType = woundType === "all" ? byMovement : byMovement.filter((row) => (row.wound.wound_type || "Unknown") === woundType);
+  const byReview = review === "all" ? byType : byType.filter((row) => row.wound.review_status === review);
+  const byTreatment = treatment === "all" ? byReview : byReview.filter((row) => row.wound.treatment_status === treatment);
   const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const matching = words.length ? byType.filter((row) => words.every((word) => row.text.includes(word))) : byType;
+  const matching = words.length ? byTreatment.filter((row) => words.every((word) => row.text.includes(word))) : byTreatment;
 
   const pageCount = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount - 1);   // the list got shorter: stay in range
@@ -135,6 +155,8 @@ export default function WoundTable({ wounds }) {
   const onStatus = (value) => { setStatus(value); setPage(0); };
   const onMovement = (value) => { setMovement(value); setPage(0); };
   const onType = (value) => { setWoundType(value); setPage(0); };
+  const onReview = (value) => { setReview(value); setPage(0); };
+  const onTreatment = (value) => { setTreatment(value); setPage(0); };
 
   return (
     <section className="occ-card occ-list" aria-label="Wounds">
@@ -149,7 +171,7 @@ export default function WoundTable({ wounds }) {
         </label>
       </div>
 
-      <div className="occ-list__filters">
+      <div className="occ-list__filters wd-filters">
         <div className="occ-filter dd-host">
           <span className="occ-filter__label">Status</span>
           <Dropdown className="pill" label="Status" value={status} active={status !== "all"}
@@ -165,6 +187,16 @@ export default function WoundTable({ wounds }) {
           <Dropdown className="pill" label="Wound type" value={woundType} active={woundType !== "all"}
             options={typeOptions} onChange={onType} />
         </div>
+        <div className="occ-filter dd-host">
+          <span className="occ-filter__label">Review</span>
+          <Dropdown className="pill" label="Review" value={review} active={review !== "all"}
+            options={reviewOptions} onChange={onReview} />
+        </div>
+        <div className="occ-filter dd-host">
+          <span className="occ-filter__label">Treatment</span>
+          <Dropdown className="pill" label="Treatment" value={treatment} active={treatment !== "all"}
+            options={treatmentOptions} onChange={onTreatment} />
+        </div>
       </div>
 
       <div className="occ-table-wrap wd-table-wrap">
@@ -175,7 +207,7 @@ export default function WoundTable({ wounds }) {
               <th aria-hidden="true"></th>
               <th colSpan={5} className="wd-group">Wound</th>
               <th colSpan={2} className="wd-group wd-group--next">Risk</th>
-              <th colSpan={4} className="wd-group wd-group--next">Timeline</th>
+              <th colSpan={5} className="wd-group wd-group--next">Timeline</th>
             </tr>
             <tr>
               <th className="occ-left wd-sticky">Resident</th>
@@ -190,6 +222,7 @@ export default function WoundTable({ wounds }) {
               <th>Closed</th>
               <th>Close reason</th>
               <th>Next review</th>
+              <th>Next treatment</th>
             </tr>
           </thead>
           <tbody>
@@ -222,11 +255,12 @@ export default function WoundTable({ wounds }) {
                 <td className="wd-next">{niceDate(wound.date_recorded)}</td>
                 <td>{wound.date_closed ? niceDate(wound.date_closed) : <span className="wd-muted">—</span>}</td>
                 <td className="wd-reason">{wound.close_reason || <span className="wd-muted">—</span>}</td>
-                <td><NextReview wound={wound} /></td>
+                <td><NextDate date={wound.next_review_date} status={wound.review_status} /></td>
+                <td><NextDate date={wound.next_treatment_date} status={wound.treatment_status} /></td>
               </tr>
             ))}
             {shown.length === 0 && (
-              <tr><td colSpan={12} className="occ-none">No wounds match.</td></tr>
+              <tr><td colSpan={13} className="occ-none">No wounds match.</td></tr>
             )}
           </tbody>
         </table>

@@ -6,108 +6,24 @@
 // The header adds the range's totals (admissions, discharges, net). Bars grow in when the chart first appears;
 // hovering a month brings it forward in both charts (the others fade back) and shows its numbers beside it.
 // The first and last months can be part-months; the hover box shows their dates. Drawn as plain SVG (no chart
-// library), sized to the card's width.
+// library), sized to the card's width. The chart drawing is shared: charts/MonthBarChart.jsx and charts/monthBars.js.
 //
 // Props:
 //   result = useMovement(): { data: the API reply or null, loading, error }
 
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { TrendingUp } from "lucide-react";
+import Chart from "../charts/MonthBarChart";
+import { PAD, barPath, niceScale, useWidth } from "../charts/monthBars";
 
-const PAD = { top: 12, right: 8, bottom: 26, left: 36 };   // room for the y labels (left) and month names (bottom)
 const TIP_WIDTH = 180;                                        // the hover box's width (it sits beside the month)
 
-// The axis top for a largest value: a round number with about 5 steps, close above it. 410 → { max: 500, step: 100 }
-function niceScale(largest) {
-  const rough = Math.max(largest, 1) / 5;
-  const power = 10 ** Math.floor(Math.log10(rough));
-  const step = Math.max(1, [1, 2, 5, 10].map((n) => n * power).find((n) => n >= rough));   // whole people: never below 1
-  return { max: Math.ceil(Math.max(largest, 1) / step) * step, step };
-}
-
-const ticks = (from, to, step) => Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) => from + i * step);
 // "2026-11-27" → "27 Nov"
 const shortDate = (text) => new Date(`${text}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 // "2026-11-27" → "27 Nov 2026"
 const longDate = (text) => new Date(`${text}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const signed = (value) => (value > 0 ? `+${value.toLocaleString()}` : value < 0 ? `−${Math.abs(value).toLocaleString()}` : "0");
 const netClass = (value) => (value > 0 ? "occ-net--good" : value < 0 ? "occ-net--bad" : "occ-net--zero");
-
-// A bar with 4px rounded corners on its data end only (the end away from the baseline)
-function barPath(x, y, width, height, roundTop) {
-  const r = Math.min(4, width / 2, height);
-  if (roundTop) {
-    return `M${x},${y + height} V${y + r} Q${x},${y} ${x + r},${y} H${x + width - r} Q${x + width},${y} ${x + width},${y + r} V${y + height} Z`;
-  }
-  return `M${x},${y} H${x + width} V${y + height - r} Q${x + width},${y + height} ${x + width - r},${y + height} H${x + r} Q${x},${y + height} ${x},${y + height - r} Z`;
-}
-
-// The width of an element, kept up to date as the window resizes
-function useWidth() {
-  const ref = useRef(null);
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
-    observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, []);
-  return [ref, width];
-}
-
-// The bar fills: each colour strong at the data end, a little lighter towards the baseline.
-// [name, CSS colour, data end at the top?]
-const FILLS = [["in", "var(--series-in)", true], ["out", "var(--series-out)", true], ["gain", "var(--good)", true], ["loss", "var(--bad)", false]];
-
-function Gradients({ id }) {
-  return (
-    <defs>
-      {FILLS.map(([name, colour, dataAtTop]) => (
-        <linearGradient key={name} id={`${id}-${name}`} x1="0" y1={dataAtTop ? "0" : "1"} x2="0" y2={dataAtTop ? "1" : "0"}>
-          <stop offset="0%" style={{ stopColor: colour }} />
-          <stop offset="100%" style={{ stopColor: colour, stopOpacity: 0.72 }} />
-        </linearGradient>
-      ))}
-    </defs>
-  );
-}
-
-// One chart: the y grid and labels, the month names, and a hover target per month.
-// bars(figures, x, band, y, fill) draws a month's bars; fill(name) gives a bar colour's gradient.
-function Chart({ id, width, height, months, scale, hovered, onHover, bars, label }) {
-  const plotW = Math.max(width - PAD.left - PAD.right, 0);
-  const plotH = height - PAD.top - PAD.bottom;
-  const band = plotW / months.length;                        // each month's slot
-  const y = (value) => PAD.top + ((scale.max - value) / (scale.max - scale.min)) * plotH;
-  const fill = (name) => `url(#${id}-${name})`;
-
-  return (
-    <svg width={width} height={height} role="img" aria-label={label} className={`occ-chart__svg${hovered != null ? " is-focus" : ""}`}>
-      <Gradients id={id} />
-      {ticks(scale.min, scale.max, scale.step).map((value) => (
-        <g key={value}>
-          <line x1={PAD.left} x2={width - PAD.right} y1={y(value)} y2={y(value)}
-            className={value === 0 ? "occ-chart__zero" : "occ-chart__grid"} />
-          <text x={PAD.left - 8} y={y(value)} className="occ-chart__ylabel">{value.toLocaleString()}</text>
-        </g>
-      ))}
-      {months.map((month, index) => {
-        const x = PAD.left + index * band;
-        return (
-          <g key={month.month} className={`occ-chart__month${hovered === index ? " is-hovered" : ""}`} style={{ "--i": index }}>
-            {hovered === index && <rect x={x} y={PAD.top} width={band} height={plotH} rx="6" className="occ-chart__hover" />}
-            <g className="occ-chart__bars">{bars(month, x, band, y, fill)}</g>
-            <text x={x + band / 2} y={height - 8} className={`occ-chart__xlabel${month.is_partial ? " occ-chart__xlabel--now" : ""}`}>
-              {month.label}
-            </text>
-            {/* the hover target: the whole month slot, bigger than the bars */}
-            <rect x={x} y={PAD.top} width={band} height={plotH} fill="transparent"
-              onMouseEnter={() => onHover(index)} onMouseLeave={() => onHover(null)} />
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
 
 export default function MovementChart({ result }) {
   const id = useId().replace(/:/g, "");           // unique gradient ids for this chart

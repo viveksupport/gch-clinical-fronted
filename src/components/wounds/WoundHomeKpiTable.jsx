@@ -1,0 +1,130 @@
+// WoundHomeKpiTable.jsx
+// The KPI cards for each care home: one row per home, with the portfolio total (the cards' own numbers) underneath.
+// The same look as the Occupancy page's care home summary (HomeKpiTable.jsx, the .occ-home-table classes).
+//
+// Props:
+//   homes      = useWoundKpi().byHome: [{ home_unique_id, care_home_name, active_wounds, new_wounds, ... }]
+//   total      = useWoundKpi().kpi: the same fields for every home together (the KPI cards)
+//   periodText = "1 Jun 2026 – 4 Dec 2026"
+//   loading, error
+
+import { Building2 } from "lucide-react";
+
+// 1234 → "1,234"
+function niceNumber(value) {
+  return (value ?? 0).toLocaleString();
+}
+
+// The column groups, left to right. Each says WHEN its figures are measured (note), because they differ:
+// the period columns count what happened between the dates, the others are the wounds open right now.
+// columns: [key (the API field), heading, what it counts (shown on hover), alert (red when above 0)]
+const GROUPS = [
+  {
+    title: "Wounds", note: "In the period",
+    columns: [
+      ["active_wounds", "In period", "Wounds open at any point in the period", false],
+      ["new_wounds", "New", "Wounds recorded in the period", false],
+      ["closed_wounds", "Closed", "Wounds closed in the period", false],
+      ["avg_days_to_close", "Avg days to close", "Average days open of the wounds closed in the period", false],
+    ],
+  },
+  {
+    title: "Open wounds", note: "Current", live: true,
+    columns: [
+      ["open_wounds", "Open", "Wounds still open now", false],
+      ["residents_with_open_wounds", "Residents", "Different residents with at least one wound still open", false],
+      ["open_pressure_injuries", "Pressure injuries", "Pressure injuries still open now", true],
+      ["reportable_pressure_injuries", "Reportable PI", "Open pressure injuries: Category III, IV or Unstageable", true],
+    ],
+  },
+  {
+    title: "Reviews", note: "Current", live: true,
+    columns: [
+      ["overdue_reviews", "Overdue", "Open wounds whose review date has passed", true],
+      ["reportable_overdue_reviews", "Reportable overdue", "Open reportable pressure injuries whose review date has passed", true],
+    ],
+  },
+];
+
+const COLUMNS = GROUPS.flatMap((group) => group.columns);
+
+// One number cell. Zero is faded so the numbers that matter stand out; an alert column above zero is red.
+// avg_days_to_close is a decimal, and "—" when nothing closed.
+function Figure({ field, value, alert, first }) {
+  const isAverage = field === "avg_days_to_close";
+  const text = isAverage ? (value == null ? "—" : value.toFixed(1)) : niceNumber(value);
+  const tone = !value ? "occ-zero" : alert ? "occ-net--bad occ-strong" : "";
+  return <td className={`num ${first ? "grp" : ""} ${tone}`}>{text}</td>;
+}
+
+// The number cells shared by each home's row and the total row, in the same order as GROUPS
+function FigureCells({ figures }) {
+  return GROUPS.flatMap((group) => group.columns.map(([field, , , alert], index) => (
+    <Figure key={field} field={field} value={figures[field]} alert={alert} first={index === 0} />
+  )));
+}
+
+export default function WoundHomeKpiTable({ homes, total, periodText, loading, error }) {
+  let content;
+  if (loading) content = <p className="occ-none">Loading care home summary…</p>;
+  else if (error) content = <p className="occ-none">Could not load the care home summary ({error}).</p>;
+  else if (homes.length === 0) content = <p className="occ-none">No care homes to show.</p>;
+  else content = (
+    <div className="occ-table-wrap">
+      <table className="occ-table occ-home-table wd-home-kpi">
+        <colgroup>
+          <col className="occ-col-home" />
+          {COLUMNS.map(([field]) => <col key={field} />)}
+        </colgroup>
+        <thead>
+          <tr className="occ-group-row">
+            <th>
+              <span className="occ-grp__title">Care home</span>
+              <span className="occ-grp__note">{homes.length} {homes.length === 1 ? "home" : "homes"}</span>
+            </th>
+            {GROUPS.map((group) => (
+              <th key={group.title} colSpan={group.columns.length} className="grp">
+                <span className="occ-grp__title">{group.title}</span>
+                <span className={`occ-grp__note ${group.live ? "occ-grp__note--live" : ""}`}>{group.note}</span>
+              </th>
+            ))}
+          </tr>
+          <tr className="occ-sub-row">
+            <th>Name</th>
+            {GROUPS.flatMap((group) => group.columns.map(([field, title, help], index) => (
+              <th key={field} className={`num ${index === 0 ? "grp" : ""}`} title={help}>{title}</th>
+            )))}
+          </tr>
+        </thead>
+        <tbody>
+          {homes.map((home) => (
+            <tr key={home.home_unique_id}>
+              <td className="occ-name">{home.care_home_name || home.home_unique_id}</td>
+              <FigureCells figures={home} />
+            </tr>
+          ))}
+        </tbody>
+        {total && (
+          <tfoot>
+            <tr>
+              <td>Portfolio total</td>
+              <FigureCells figures={total} />
+            </tr>
+          </tfoot>
+        )}
+      </table>
+    </div>
+  );
+
+  return (
+    <section className="occ-card occ-list occ-summary" aria-label="Wounds by care home">
+      <div className="occ-list__head">
+        <div>
+          <h2 className="occ-title"><Building2 size={16} aria-hidden="true" /> Wounds by care home</h2>
+          <p>{periodText} · wounds recorded and closed in the period, and the wounds and reviews open now</p>
+        </div>
+      </div>
+      {content}
+    </section>
+  );
+}
