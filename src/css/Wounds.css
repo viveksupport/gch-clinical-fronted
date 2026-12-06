@@ -18,12 +18,238 @@
   --series-out: #0c8599;   /* closed wounds: teal */
 }
 
+/* ---------- the tabs under the KPI cards (components/wounds/WoundTabs.jsx) ----------
+   A light strip holding three equal tabs; the chosen one is a raised white card with a colour stripe on top,
+   in its own colour (indigo, teal, amber: the same as the care home table's groups). */
+.wd-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 1.25rem;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--muted) 70%, var(--background));
+}
+@media (max-width: 900px) { .wd-tabs { grid-template-columns: 1fr; } }
+
+.wd-tab {
+  --tab-tone: #4c4fb8;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px 16px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted-foreground);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.wd-tab:nth-child(2) { --tab-tone: #0c8599; }
+.wd-tab:nth-child(3) { --tab-tone: oklch(0.66 0.15 65); }
+
+.wd-tab:hover:not(.wd-tab--active) {
+  background: color-mix(in oklab, var(--card) 60%, transparent);
+  color: var(--foreground);
+}
+.wd-tab:focus-visible { outline: 2px solid var(--tab-tone); outline-offset: 2px; }
+
+/* the chosen tab: a white card, gently lifted, its edge faintly tinted in its colour,
+   with a fine 2px line along the bottom (inset from the rounded corners, so it never clips them) */
+.wd-tab--active {
+  background: var(--card);
+  border-color: color-mix(in oklab, var(--tab-tone) 22%, var(--border));
+  color: var(--foreground);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.05), 0 4px 12px -6px rgb(15 23 42 / 0.14);
+}
+.wd-tab::after {
+  content: "";
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--tab-tone);
+  transform: scaleX(0);              /* hidden, and grows from the middle when the tab is chosen */
+  transition: transform 0.25s ease;
+}
+.wd-tab--active::after { transform: scaleX(1); }
+@media (prefers-reduced-motion: reduce) { .wd-tab::after { transition: none; } }
+
+/* the icon in a rounded square: grey, and in the tab's colour once chosen */
+.wd-tab__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--muted-foreground) 10%, transparent);
+  color: var(--muted-foreground);
+  transition: background 0.2s ease, color 0.2s ease;
+}
+.wd-tab--active .wd-tab__icon {
+  background: color-mix(in oklab, var(--tab-tone) 14%, var(--card));
+  color: var(--tab-tone);
+}
+
+.wd-tab__text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.wd-tab__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wd-tab__note {
+  font-size: 0.72rem;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* the chosen tab's content fades in */
+.wd-tab-panel,
+.wd-tab-empty { animation: wd-tab-in 0.25s ease both; }
+@keyframes wd-tab-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .wd-tab-panel, .wd-tab-empty { animation: none; } }
+
+/* a tab with nothing built yet: what it will show */
+.wd-tab-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 1rem;
+  padding: 3rem 1.5rem;
+  text-align: center;
+}
+.wd-tab-empty__icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 14px;
+  border-radius: 16px;
+  background: color-mix(in oklab, var(--primary) 10%, var(--card));
+  color: var(--primary);
+}
+.wd-tab-empty h2 { margin: 0; font-size: 1.05rem; }
+.wd-tab-empty p { margin: 6px 0 0; color: var(--muted-foreground); font-size: 0.82rem; }
+.wd-tab-empty ul {
+  display: grid;
+  gap: 8px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+  font-size: 0.8rem;
+}
+.wd-tab-empty li { display: flex; align-items: center; gap: 10px; }
+.wd-tab-empty li::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+.wd-tab-empty__badge {
+  margin-top: 18px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--muted-foreground) 12%, transparent);
+  color: var(--muted-foreground);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 /* ---------- "Wounds by care home": the KPI cards per home (components/wounds/WoundHomeKpiTable.jsx) ----------
    It reuses the Occupancy care home summary (.occ-home-table: group headings, sticky rows, dark total row);
    it has 10 number columns instead of 12, so it needs less width before it scrolls sideways. */
 .occ-home-table.wd-home-kpi { min-width: 1280px; }
 .wd-home-kpi .occ-col-home { width: 240px; }
-.occ-summary:has(.wd-home-kpi) { margin-top: 1rem; }
+.wd-home-kpi-card {
+  margin-top: 1rem;
+  --wd-period: #4c4fb8;                 /* Wounds · in the period: indigo (the care home chart) */
+  --wd-open: #0c8599;                   /* Open wounds · current: teal (the wound type chart) */
+  --wd-review: oklch(0.66 0.15 65);     /* Reviews · current: amber (the "Current" note) */
+}
+
+/* the name column: left-aligned, and kept in place when the table scrolls sideways
+   (this table and the wound types heat map, .wd-heat) */
+:is(.wd-home-kpi, .wd-heat) .wd-name-col {
+  position: sticky;
+  left: 0;
+  text-align: left;
+  padding-left: 18px;
+  box-shadow: inset -1px 0 0 var(--border);   /* its right edge, which stays while the numbers slide under it */
+}
+:is(.wd-home-kpi, .wd-heat) thead .wd-name-col { z-index: 3; }   /* above both the header row and the name cells */
+:is(.wd-home-kpi, .wd-heat) tbody .wd-name-col { z-index: 1; background: var(--card); }
+:is(.wd-home-kpi, .wd-heat) tbody tr:hover .wd-name-col { background: color-mix(in oklab, var(--primary) 4%, var(--card)); }
+:is(.wd-home-kpi, .wd-heat) tfoot .wd-name-col { z-index: 2; }   /* the dark total row already has its background */
+:is(.wd-home-kpi, .wd-heat) thead .occ-sub-row th.wd-name-col { box-shadow: inset -1px 0 0 var(--border), 0 -1px 0 var(--table-header); }
+
+/* each group: a colour stripe across its top and its title in the same colour */
+.wd-home-kpi thead .occ-group-row th[class*="wd-grp--"] { box-shadow: inset 0 3px 0 var(--wd-tone); }
+.wd-home-kpi .wd-grp--period { --wd-tone: var(--wd-period); }
+.wd-home-kpi .wd-grp--open   { --wd-tone: var(--wd-open); }
+.wd-home-kpi .wd-grp--review { --wd-tone: var(--wd-review); }
+.wd-home-kpi thead .occ-group-row th[class*="wd-grp--"] .occ-grp__title { color: var(--wd-tone); }
+
+/* column headings: a short label on one line, and a small plain-case note under it, so every heading is two lines */
+.wd-home-kpi thead .occ-sub-row th { vertical-align: middle; padding: 6px 8px 8px; }
+.wd-col__title {
+  display: block;
+  color: var(--foreground);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.wd-col__hint {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted-foreground);
+  font-size: 0.6rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+/* the body: a little more room per row, and every figure in the same weight */
+.wd-home-kpi tbody td { padding-top: 9px; padding-bottom: 9px; }
+.wd-home-kpi tbody td.num { font-weight: 500; }
+
+/* a number that needs action (pressure injuries, reportable, overdue): a soft red pill */
+.wd-alert {
+  display: inline-block;
+  min-width: 32px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--destructive) 12%, var(--card));
+  color: var(--destructive);
+  font-weight: 700;
+  line-height: 1.4;
+}
+/* in the dark total row: the same pill, light on dark */
+.wd-home-kpi tfoot .wd-alert {
+  background: color-mix(in oklab, var(--destructive) 35%, transparent);
+  color: var(--sidebar-foreground);
+}
 
 /* the list of wounds, last on the page: a gap above it, after the charts */
 .wd-table-last { margin-top: 1rem; }
@@ -383,3 +609,511 @@
 .wd-review--late .wd-main,
 .wd-review--late .wd-sub { color: var(--bad); }
 .wd-review--late .wd-sub { font-weight: 600; }
+
+/* ======================= "Wound outcome & healing" tab ======================= */
+/* Healing time (WoundHealingChart) and Wound progression (WoundProgressionChart) side by side,
+   then Wound types by care home (WoundTypeHeatmap) underneath. */
+.wd-out-row {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 1rem;
+  margin-top: 1rem;
+}
+@media (max-width: 1100px) { .wd-out-row { grid-template-columns: 1fr; } }
+
+.wd-out-card {
+  display: flex;
+  flex-direction: column;
+  padding: 1.1rem 1.25rem 1.25rem;
+}
+
+/* the card's title: an icon in a rounded square, the title and a short line under it */
+.wd-out__head { display: flex; align-items: flex-start; gap: 12px; }
+.wd-out__head h2 { margin: 0; font-size: 0.98rem; font-weight: 700; }
+.wd-out__head p { margin: 3px 0 0; font-size: 0.74rem; color: var(--muted-foreground); }
+.wd-out__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--wd-tone, #0c8599) 12%, var(--card));
+  color: var(--wd-tone, #0c8599);
+}
+
+/* three headline figures in a row, divided by faint lines */
+.wd-out__stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 1rem 0 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.wd-out__stats > div { padding: 10px 14px; }
+.wd-out__stats > div + div { border-left: 1px solid var(--border); }
+.wd-out__stats dt {
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.wd-out__stats dd {
+  margin: 4px 0 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Healing time: six columns, one teal series ---------- */
+.wd-heal { --wd-tone: #0c8599; }
+.wd-heal__plot { position: relative; margin-top: 0.75rem; padding-left: 40px; }
+
+/* the gridlines sit behind the columns, over the same 220px as the bars */
+.wd-heal__grid {
+  position: absolute;
+  inset: 22px 0 auto 40px;
+  height: 220px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.wd-heal__gridline { position: relative; border-top: 1px dashed color-mix(in oklab, var(--border) 80%, transparent); }
+.wd-heal__gridline:last-child { border-top: 1px solid var(--border); }   /* the baseline */
+.wd-heal__gridline span {
+  position: absolute;
+  right: calc(100% + 8px);
+  top: -0.5em;
+  font-size: 0.62rem;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.wd-heal__cols {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0 6px;
+  list-style: none;
+}
+.wd-heal__col { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+
+/* each column's space: 22px for the count on top, then 220px for the bar */
+.wd-heal__track {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  width: 100%;
+  height: 242px;
+}
+.wd-heal__value {
+  margin-bottom: 6px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+  animation: wd-heal-fade 0.4s ease both;
+  animation-delay: calc(var(--row-delay) + 0.35s);
+}
+.wd-heal__bar {
+  width: min(56px, 72%);
+  min-height: 2px;
+  max-height: 220px;
+  border-radius: 4px 4px 0 0;           /* rounded data end, square on the baseline */
+  background: linear-gradient(180deg, color-mix(in oklab, var(--wd-tone) 82%, white), var(--wd-tone));
+  transform-origin: bottom;
+  animation: wd-heal-grow 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: var(--row-delay);
+  transition: filter 0.15s ease;
+}
+.wd-heal__col:hover .wd-heal__bar { filter: brightness(1.08) saturate(1.1); }
+
+.wd-heal__label {
+  margin-top: 8px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--foreground);
+  white-space: nowrap;
+}
+.wd-heal__share { margin-top: 2px; font-size: 0.66rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.wd-heal__axis { margin: 10px 0 0; text-align: center; font-size: 0.66rem; color: var(--muted-foreground); }
+
+/* the hover box over a column */
+.wd-heal__tip {
+  position: absolute;
+  bottom: calc(100% - 14px);
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--sidebar);
+  color: var(--sidebar-foreground);
+  font-size: 0.7rem;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px -6px rgb(15 23 42 / 0.35);
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  pointer-events: none;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.wd-heal__col:hover .wd-heal__tip { opacity: 1; transform: translate(-50%, 0); }
+
+@keyframes wd-heal-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes wd-heal-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---------- Wound progression (WoundProgressionChart): stats, a split bar, rows with bars, a data note ----------
+   Class names are wd-pg-* (.wd-prog is the wound list's progression badge). The card fills the height of the
+   Healing time card beside it: the rows grow to take the spare space and the data note sits at the bottom. */
+.wd-pg {
+  --wd-tone: #1f8a5b;
+  --pg-improved: #1f8a5b;      /* good */
+  --pg-neutral: #a3abb8;       /* the grey middle */
+  --pg-worse: #d63c52;         /* bad */
+  --pg-stripe: repeating-linear-gradient(135deg,
+    color-mix(in oklab, var(--muted-foreground) 28%, transparent) 0 2px, transparent 2px 6px);
+}
+.wd-pg--improved { --pg: var(--pg-improved); }
+.wd-pg--neutral  { --pg: var(--pg-neutral); }
+.wd-pg--worse    { --pg: var(--pg-worse); }
+
+/* the coloured dot before Improved / Deteriorated in the stats strip */
+.wd-pg .wd-out__stats dt { display: flex; align-items: center; gap: 6px; }
+.wd-pg .wd-out__stats dt i { width: 8px; height: 8px; border-radius: 50%; background: var(--pg); }
+
+.wd-pg-body { display: flex; flex-direction: column; flex: 1; gap: 1.1rem; margin-top: 0.9rem; }
+
+/* the split bar, full width, with its caption and n above it */
+.wd-pg-split__head {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 7px;
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.wd-pg-split__head span:last-child { font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+.wd-pg-split__bar {
+  display: flex;
+  gap: 2px;                    /* the 2px gap between the parts */
+  height: 30px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.wd-pg-split__seg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 4px;
+  background: var(--pg);
+  color: white;
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  transform-origin: left;
+  animation: wd-pg-grow 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: var(--row-delay, 0ms);
+}
+.wd-pg-split__seg.wd-pg--neutral { color: #1f2937; }   /* dark text on the light grey */
+.wd-pg-split__seg.wd-pg--empty { background: var(--pg-stripe); }
+
+/* one row per result: name, a bar for its share, count, % (the rows share out the spare height) */
+.wd-pg-rows {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  justify-content: space-around;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wd-pg-rows li {
+  display: grid;
+  grid-template-columns: 118px minmax(60px, 1fr) 56px 54px;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.82rem;
+}
+.wd-pg-rows li:last-child { border-bottom: 0; }
+.wd-pg-rows__name { display: flex; align-items: center; gap: 9px; font-weight: 600; color: var(--foreground); }
+.wd-pg-rows__name i { flex: none; width: 10px; height: 10px; border-radius: 3px; background: var(--pg); }
+.wd-pg-rows__track {
+  height: 8px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--muted-foreground) 12%, transparent);
+  overflow: hidden;
+}
+.wd-pg-rows__track span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--pg);
+  transform-origin: left;
+  animation: wd-pg-grow 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--row-delay, 0ms) + 0.15s);
+}
+.wd-pg-rows__count { text-align: right; font-weight: 700; color: var(--foreground); font-variant-numeric: tabular-nums; }
+.wd-pg-rows__share { text-align: right; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+
+/* the data-quality note at the bottom: how many wounds have no progression, with a recorded / not meter */
+.wd-pg-note {
+  display: flex;
+  gap: 10px;
+  margin-top: auto;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--muted) 55%, var(--card));
+  color: var(--muted-foreground);
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+.wd-pg-note > svg { flex: none; margin-top: 2px; }
+.wd-pg-note__text { flex: 1; min-width: 0; }
+.wd-pg-note strong { color: var(--foreground); font-weight: 700; }
+.wd-pg-note__meter {
+  display: block;
+  height: 6px;
+  margin-top: 8px;
+  border-radius: 999px;
+  background: var(--pg-stripe);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--muted-foreground) 22%, transparent);
+  overflow: hidden;
+}
+.wd-pg-note__meter span { display: block; height: 100%; background: var(--wd-tone); border-radius: 999px; }
+.wd-pg-note__legend { display: flex; gap: 14px; margin-top: 6px; font-size: 0.68rem; }
+.wd-pg-note__legend span { display: inline-flex; align-items: center; gap: 6px; }
+.wd-pg-note__dot { width: 8px; height: 8px; border-radius: 2px; background: var(--wd-tone); }
+.wd-pg-note__dot--missing { background: var(--pg-stripe); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--muted-foreground) 30%, transparent); }
+
+@keyframes wd-pg-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .wd-pg-split__seg, .wd-pg-rows__track span { animation: none; } }
+
+/* ---------- Wound types by care home: the heat map ---------- */
+.wd-heat-card { margin-top: 1rem; --heat: #0c8599; }
+.wd-heat-card .occ-list__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.occ-home-table.wd-heat { min-width: 0; }
+.wd-heat .wd-heat__col-home  { width: 240px; }
+.wd-heat .wd-heat__col-total { width: 90px; }
+/* column headings: the type on one line (cut with … if ever too long; the full name is on hover)
+   and its portfolio count under it, the same two-line style as the care home KPI table */
+.wd-heat thead .occ-sub-row th { vertical-align: middle; padding: 6px 8px 8px; }
+.wd-heat thead .occ-sub-row .wd-col__title { overflow: hidden; text-overflow: ellipsis; }
+.wd-heat thead .occ-sub-row .wd-col__hint { font-variant-numeric: tabular-nums; }
+
+/* the frozen part: Name and Total stay put while the wound types scroll under them.
+   Total sits right after the 240px name column, and casts a soft shadow over the scrolling cells. */
+.wd-heat .wd-total-col {
+  position: sticky;
+  left: 240px;
+  box-shadow: inset -1px 0 0 var(--border), 6px 0 8px -6px rgb(15 23 42 / 0.18);
+}
+.wd-heat thead .wd-total-col { z-index: 3; }
+.wd-heat tbody .wd-total-col { z-index: 1; background: var(--card); }
+.wd-heat tbody tr:hover .wd-total-col { background: color-mix(in oklab, var(--primary) 4%, var(--card)); }
+.wd-heat tfoot .wd-total-col { z-index: 2; }
+.wd-heat .wd-name-col { box-shadow: none; }   /* Total draws the frozen edge now */
+.wd-heat thead .occ-sub-row th.wd-name-col { box-shadow: 0 -1px 0 var(--table-header); }
+
+/* the group row: "Care home" over both frozen columns (left, frozen too) and "Wound type" left-aligned,
+   its text sliding along just after the frozen columns so it never scrolls out of view */
+.wd-heat thead .occ-group-row th.wd-heat__frozen-grp {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  padding-left: 18px;
+  text-align: left;
+  box-shadow: inset -1px 0 0 var(--border), 6px 0 8px -6px rgb(15 23 42 / 0.18);
+}
+.wd-heat thead .occ-group-row th.wd-heat__types-grp { text-align: left; padding-left: 0; }
+.wd-heat__sticky {
+  position: sticky;
+  left: 330px;                                   /* just after the frozen Name + Total columns */
+  display: inline-block;
+  padding-left: 16px;
+}
+.wd-heat td.wd-heat__cell { padding: 4px; }
+
+/* each cell's count on a chip, shaded by its step: 5 steps of one teal, light → dark */
+.wd-heat__chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  border-radius: 6px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.wd-heat__cell:hover .wd-heat__chip { transform: scale(1.06); box-shadow: 0 0 0 2px var(--card), 0 0 0 3px var(--heat); }
+.wd-heat--0 { color: color-mix(in oklab, var(--muted-foreground) 50%, var(--card)); }
+.wd-heat--1 { background: color-mix(in oklab, var(--heat) 10%, var(--card)); }
+.wd-heat--2 { background: color-mix(in oklab, var(--heat) 24%, var(--card)); }
+.wd-heat--3 { background: color-mix(in oklab, var(--heat) 42%, var(--card)); }
+.wd-heat--4 { background: color-mix(in oklab, var(--heat) 66%, var(--card)); color: white; }
+.wd-heat--5 { background: var(--heat); color: white; }
+
+/* the shade scale in the card's top right */
+.wd-heat__legend {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.66rem;
+  color: var(--muted-foreground);
+}
+.wd-heat__legend span:first-child { margin-right: 4px; }
+.wd-heat__legend span:last-child { margin-left: 4px; }
+.wd-heat__legend i { width: 22px; height: 12px; border-radius: 3px; }
+
+/* ======================= "Pressure injuries & net movement" tab ======================= */
+/* Pressure injuries by category (WoundCategoryChart) and Net movement (WoundNetMovementChart) side by side,
+   then the categories per care home in the heat map (WoundTypeHeatmap with CATEGORY_LABELS) underneath. */
+.wd-pi-row { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+@media (max-width: 1100px) { .wd-pi-row { grid-template-columns: 1fr; } }
+
+/* ---------- Pressure injuries by category: horizontal bars, coloured by severity ---------- */
+/* the good / bad colours (the same as the wound table's); these cards sit outside .wd-table and .occ-summary */
+.wd-cat, .wd-net { --good: oklch(0.52 0.13 160); --bad: var(--destructive); }
+.wd-cat { --wd-tone: #c2410c; }
+.wd-cat__bad { color: var(--bad) !important; }
+.wd-cat--category_i    { --cat: #f2b35a; }
+.wd-cat--category_ii   { --cat: #e8833a; }
+.wd-cat--category_iii  { --cat: #d9512c; }
+.wd-cat--category_iv   { --cat: #a3201f; }
+.wd-cat--unstageable   { --cat: #6d3a8c; }
+.wd-cat--suspected_dti { --cat: #9b7bb8; }
+
+.wd-cat__rows { display: flex; flex-direction: column; gap: 12px; margin: 0.9rem 0 0; padding: 0; list-style: none; }
+.wd-cat__row {
+  display: grid;
+  grid-template-columns: minmax(0, 120px) minmax(0, 1fr) 40px 46px;
+  align-items: center;
+  gap: 10px;
+}
+.wd-cat__name { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 0.76rem; font-weight: 600; }
+.wd-cat__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wd-cat__name i { flex: none; width: 9px; height: 9px; border-radius: 3px; background: var(--cat, var(--muted-foreground)); }
+.wd-cat__track { height: 12px; border-radius: 6px; background: color-mix(in oklab, var(--border) 55%, transparent); overflow: hidden; }
+.wd-cat__bar {
+  display: block;
+  height: 100%;
+  min-width: 3px;
+  border-radius: 6px;
+  background: var(--cat, var(--muted-foreground));
+  transform-origin: left;
+  animation: wd-cat-grow 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: var(--row-delay);
+}
+.wd-cat__value { text-align: right; font-size: 0.8rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.wd-cat__share { text-align: right; font-size: 0.68rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+@keyframes wd-cat-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* ---------- Net movement: New / Closed column pairs per month, the net chip under each ---------- */
+.wd-net { --wd-tone: #0c8599; --net-new: #0c8599; --net-closed: #94b8a8; }
+.wd-net .wd-out__head > div:nth-child(2) { flex: 1; }
+.wd-net--up   { color: var(--bad) !important; }
+.wd-net--down { color: var(--good) !important; }
+.wd-net--flat { color: var(--muted-foreground) !important; }
+
+.wd-net__legend { display: flex; gap: 12px; font-size: 0.68rem; color: var(--muted-foreground); }
+.wd-net__legend span { display: flex; align-items: center; gap: 5px; }
+.wd-net__legend i { width: 10px; height: 10px; border-radius: 3px; }
+
+.wd-net__plot { position: relative; margin-top: 0.75rem; padding-left: 40px; }
+.wd-net__grid {
+  position: absolute;
+  inset: 0 0 auto 40px;
+  height: 200px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.wd-net__gridline { position: relative; border-top: 1px dashed color-mix(in oklab, var(--border) 80%, transparent); }
+.wd-net__gridline:last-child { border-top: 1px solid var(--border); }
+.wd-net__gridline span {
+  position: absolute;
+  right: calc(100% + 8px);
+  top: -0.5em;
+  font-size: 0.62rem;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.wd-net__months {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--months), minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0 4px;
+  list-style: none;
+}
+.wd-net__month { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.wd-net__pair { position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 3px; width: 100%; height: 200px; }
+.wd-net__bar {
+  width: min(22px, 38%);
+  min-height: 2px;
+  border-radius: 3px 3px 0 0;
+  transform-origin: bottom;
+  animation: wd-heal-grow 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: var(--row-delay);
+}
+.wd-net__bar--new    { background: var(--net-new); }
+.wd-net__bar--closed { background: var(--net-closed); }
+.wd-net__month:hover .wd-net__bar { filter: brightness(1.08) saturate(1.1); }
+
+.wd-net__label { margin-top: 8px; font-size: 0.68rem; font-weight: 600; white-space: nowrap; }
+.wd-net__chip {
+  margin-top: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in oklab, currentColor 10%, var(--card));
+  font-size: 0.68rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.wd-net__tip {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--sidebar);
+  color: var(--sidebar-foreground);
+  font-size: 0.7rem;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px -6px rgb(15 23 42 / 0.35);
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  pointer-events: none;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.wd-net__month:hover .wd-net__tip { opacity: 1; transform: translate(-50%, 0); }
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-heal__bar, .wd-heal__value, .wd-cat__bar, .wd-net__bar { animation: none; }
+}

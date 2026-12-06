@@ -8,25 +8,37 @@
 //              POST /clinical/wound_kpi (useWoundKpi): the KPI cards' numbers (also the table's filter counts).
 //              POST /clinical/wound_breakdown (useWoundBreakdown): new / closed per month, review / treatment
 //              overdue vs upcoming, and open / closed per care home and per wound type.
-//   4. Body:   WoundKpiCards on top, WoundHomeKpiTable (the same counts per care home) under them, then the two WoundBreakdownCharts (by home, then by type), then
+//   4. Body:   WoundKpiCards on top, then WoundTabs (Executive clinical overview / Wound outcome & healing /
+//              Pressure injuries & net movement). The outcome tab (POST /clinical/wound_outcome, useWoundOutcome):
+//              WoundHealingChart and WoundProgressionChart side by side, then WoundTypeHeatmap. The overview tab holds:
+//              WoundHomeKpiTable (the same counts per care home), then the two WoundBreakdownCharts (by home, then by type), then
 //              WoundMovementChart (new vs closed per month) with WoundActionPanel (reviews / treatments) beside it,
 //              and the WoundTable (the list of wounds) last.
 
 import { useMemo, useState } from "react";
+import { HeartPulse, Layers, LayoutDashboard } from "lucide-react";
 import PageHeader from "../components/other/PageHeader";
 import FilterBar from "../components/other/FilterBar";
 import Loader from "../components/other/Loader";
 import WoundActionPanel from "../components/wounds/WoundActionPanel";
 import WoundBreakdownChart from "../components/wounds/WoundBreakdownChart";
+import WoundCategoryChart from "../components/wounds/WoundCategoryChart";
+import WoundHealingChart from "../components/wounds/WoundHealingChart";
 import WoundHomeKpiTable from "../components/wounds/WoundHomeKpiTable";
+import WoundProgressionChart from "../components/wounds/WoundProgressionChart";
+import WoundTypeHeatmap from "../components/wounds/WoundTypeHeatmap";
 import WoundKpiCards from "../components/wounds/WoundKpiCards";
 import WoundMovementChart from "../components/wounds/WoundMovementChart";
+import WoundNetMovementChart from "../components/wounds/WoundNetMovementChart";
 import WoundTable from "../components/wounds/WoundTable";
+import { WoundTabPlaceholder, WoundTabs } from "../components/wounds/WoundTabs";
 import { niceDate } from "../components/wounds/woundFields";
 import { startingFilters } from "../utils/filterDates";
 import { useMasterData } from "../hooks/useMasterData";
 import { useWoundBreakdown } from "../hooks/useWoundBreakdown";
+import { useWoundCategory } from "../hooks/useWoundCategory";
 import { useWoundKpi } from "../hooks/useWoundKpi";
+import { useWoundOutcome } from "../hooks/useWoundOutcome";
 import { useWounds } from "../hooks/useWounds";
 import "../css/Occupancy.css";   // the shared cards, list and table look
 import "../css/Wounds.css";
@@ -37,9 +49,29 @@ const DEFAULT_FILTERS = startingFilters("6");
 // The "Date range" choices: last 1, 3 or 6 months, or a custom From / To range.
 const RANGE_CHOICES = ["1", "3", "6", "custom"];
 
+// The tabs under the KPI cards. The overview holds everything built so far; the other two show what is coming.
+const WOUND_TABS = [
+  { id: "overview", title: "Executive clinical overview", icon: LayoutDashboard,
+    note: "Homes, trends and wound list" },
+  { id: "outcome", title: "Wound outcome & healing", icon: HeartPulse,
+    note: "Healing time and progression" },
+  { id: "pressure", title: "Pressure injuries & net movement", icon: Layers,
+    note: "Categories and new vs closed" },
+];
+
+// The heat map's wording when it shows pressure injury categories per home (WoundTypeHeatmap labels)
+const CATEGORY_LABELS = {
+  title: "Pressure injury categories by care home",
+  subtitle: "every pressure injury in the period, by category; darker = more",
+  columnTitle: "Category",
+  columnNote: (count) => `${count} categories · least to most severe`,
+  emptyText: "No pressure injuries in this period.",
+};
+
 export default function Wounds() {
   // ---- 1. The filters ----
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  const [tab, setTab] = useState(WOUND_TABS[0].id);   // the tab under the KPI cards
   const updateFilters = (changes) => setFilters((old) => ({ ...old, ...changes }));
   const resetFilters = () => setFilters(DEFAULT_FILTERS);
 
@@ -51,6 +83,15 @@ export default function Wounds() {
   const wounds = useWounds(filters.startDate, filters.endDate, homeIds);
   const woundKpi = useWoundKpi(filters.startDate, filters.endDate, homeIds);
   const breakdown = useWoundBreakdown(filters.startDate, filters.endDate, homeIds);
+  const outcome = useWoundOutcome(filters.startDate, filters.endDate, homeIds);   // the Wound outcome & healing tab
+  const category = useWoundCategory(filters.startDate, filters.endDate, homeIds); // the Pressure injuries tab
+
+  // The categories per home in the heat map's shape: columns { key, wound_type, count }, rows with total_wounds
+  const categoryColumns = useMemo(() => category.categories.map((row) => ({
+    key: row.key, wound_type: row.category, count: row.count,
+  })), [category.categories]);
+  const categoryHomes = useMemo(() => category.byHome.map((home) => ({ ...home, total_wounds: home.total })),
+    [category.byHome]);
 
   // The two charts' items, in the chart's own shape: { id, name, open, closed }
   const homeItems = useMemo(() => breakdown.byHome.map((row) => ({
@@ -72,6 +113,34 @@ export default function Wounds() {
       {woundKpi.loading ? <Loader text="Loading wound figures…" />
         : woundKpi.error ? <p className="empty">Could not load the wound figures ({woundKpi.error}). Check the API is running.</p>
         : <WoundKpiCards kpi={woundKpi.kpi} />}
+      <WoundTabs tabs={WOUND_TABS} active={tab} onChange={setTab} />
+
+      {tab === "outcome" ? (
+        <div role="tabpanel" id="wd-panel-outcome" aria-labelledby="wd-tab-outcome" className="wd-tab-panel">
+          <div className="wd-out-row">
+            <WoundHealingChart rows={outcome.healing} periodText={periodText} loading={outcome.loading} error={outcome.error} />
+            <WoundProgressionChart rows={outcome.progression} periodText={periodText} loading={outcome.loading} error={outcome.error} />
+          </div>
+          <WoundTypeHeatmap homes={outcome.byHome} types={outcome.types} periodText={periodText}
+            loading={outcome.loading} error={outcome.error} />
+        </div>
+      ) : tab === "pressure" ? (
+        <div role="tabpanel" id="wd-panel-pressure" aria-labelledby="wd-tab-pressure" className="wd-tab-panel">
+          <div className="wd-out-row wd-pi-row">
+            <WoundCategoryChart rows={category.categories} total={category.total} periodText={periodText}
+              loading={category.loading} error={category.error} />
+            <WoundNetMovementChart rows={category.movement} periodText={periodText}
+              loading={category.loading} error={category.error} />
+          </div>
+          <WoundTypeHeatmap homes={categoryHomes} types={categoryColumns} periodText={periodText}
+            loading={category.loading} error={category.error} labels={CATEGORY_LABELS} />
+        </div>
+      ) : tab !== "overview" ? (
+        <div role="tabpanel" id={`wd-panel-${tab}`} aria-labelledby={`wd-tab-${tab}`}>
+          <WoundTabPlaceholder tab={WOUND_TABS.find((item) => item.id === tab)} />
+        </div>
+      ) : (
+      <div role="tabpanel" id="wd-panel-overview" aria-labelledby="wd-tab-overview" className="wd-tab-panel">
       <WoundHomeKpiTable homes={woundKpi.byHome} total={woundKpi.kpi} periodText={periodText}
         loading={woundKpi.loading} error={woundKpi.error} />
       {breakdown.error ? (
@@ -94,6 +163,8 @@ export default function Wounds() {
           : wounds.error ? <p className="empty">Could not load wounds ({wounds.error}). Check the API is running.</p>
           : <WoundTable wounds={wounds.data} kpi={woundKpi.kpi} actions={breakdown.actions} />}
       </div>
+      </div>
+      )}
     </>
   );
 

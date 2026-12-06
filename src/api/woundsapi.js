@@ -21,6 +21,33 @@ export function getWoundKpi(startDate, endDate, homeIds) {
   });
 }
 
+// POST /clinical/wound_outcome   the same body as /clinical/wounds   (backend: routers/wound_outcome.py)
+//   returns: { status, message, data: {
+//     healing_time: [{ range, min_days, max_days, count }],   closed in the period, by days open (0-7 ... 90+)
+//     progression: [{ progression, count }],                   Improved / Neutral / Deteriorated / Not recorded
+//     wound_types: [{ key, wound_type, count }],               the types in the period, most wounds first
+//     wound_type_by_home: [{ home_unique_id, care_home_name, total_wounds, bruise, skin_tear, ... }] } }
+export function getWoundOutcome(startDate, endDate, homeIds) {
+  return postwithbody("/clinical/wound_outcome", {
+    start_date: startDate,
+    end_date: endDate,
+    home_unique_ids: homeIds,
+  });
+}
+
+// POST /clinical/wound_category   the same body as /clinical/wounds   (backend: routers/wound_category.py)
+//   returns: { status, message, data: {
+//     categories: [{ key, category, count }],                    pressure injuries in the period by category
+//     net_movement: [{ month, month_label, new_wounds, closed_wounds, net_movement }],   every month, oldest first
+//     category_by_home: [{ home_unique_id, care_home_name, total, category_i, category_ii, ... }] } }
+export function getWoundCategory(startDate, endDate, homeIds) {
+  return postwithbody("/clinical/wound_category", {
+    start_date: startDate,
+    end_date: endDate,
+    home_unique_ids: homeIds,
+  });
+}
+
 // POST /clinical/wound_breakdown   the same body as /clinical/wounds
 //   returns: { status, message, data: {
 //     wound_by_home: [{ home_unique_id, care_home_name, open_wounds, closed_wounds }],   every selected home, A to Z
