@@ -13,7 +13,7 @@
 //              WoundHealingChart and WoundProgressionChart side by side, then WoundTypeHeatmap. The overview tab holds:
 //              WoundHomeKpiTable (the same counts per care home), then the two WoundBreakdownCharts (by home, then by type), then
 //              WoundMovementChart (new vs closed per month) with WoundActionPanel (reviews / treatments) beside it,
-//              and the WoundTable (the list of wounds) last.
+//              and the WoundTable (the list of wounds) last. The same WoundTable (woundList) also ends the other two tabs.
 
 import { useMemo, useState } from "react";
 import { HeartPulse, Layers, LayoutDashboard } from "lucide-react";
@@ -103,6 +103,15 @@ export default function Wounds() {
 
   const periodText = `${niceDate(filters.startDate)} – ${niceDate(filters.endDate)}`;
 
+  // The list of wounds: the last thing on every tab (the same list and filters on each)
+  const woundList = (
+    <div className="wd-table-last">
+      {wounds.loading ? <Loader text="Loading wounds…" />
+        : wounds.error ? <p className="empty">Could not load wounds ({wounds.error}). Check the API is running.</p>
+        : <WoundTable wounds={wounds.data} kpi={woundKpi.kpi} actions={breakdown.actions} />}
+    </div>
+  );
+
   // ---- 4. The page body ----
   let body;
   if (master.loading) body = <Loader text="Loading care homes…" />;
@@ -123,6 +132,7 @@ export default function Wounds() {
           </div>
           <WoundTypeHeatmap homes={outcome.byHome} types={outcome.types} periodText={periodText}
             loading={outcome.loading} error={outcome.error} />
+          {woundList}
         </div>
       ) : tab === "pressure" ? (
         <div role="tabpanel" id="wd-panel-pressure" aria-labelledby="wd-tab-pressure" className="wd-tab-panel">
@@ -134,6 +144,7 @@ export default function Wounds() {
           </div>
           <WoundTypeHeatmap homes={categoryHomes} types={categoryColumns} periodText={periodText}
             loading={category.loading} error={category.error} labels={CATEGORY_LABELS} />
+          {woundList}
         </div>
       ) : tab !== "overview" ? (
         <div role="tabpanel" id={`wd-panel-${tab}`} aria-labelledby={`wd-tab-${tab}`}>
@@ -158,11 +169,7 @@ export default function Wounds() {
           </div>
         </div>
       )}
-      <div className="wd-table-last">
-        {wounds.loading ? <Loader text="Loading wounds…" />
-          : wounds.error ? <p className="empty">Could not load wounds ({wounds.error}). Check the API is running.</p>
-          : <WoundTable wounds={wounds.data} kpi={woundKpi.kpi} actions={breakdown.actions} />}
-      </div>
+      {woundList}
       </div>
       )}
     </>

@@ -1,7 +1,9 @@
 // WoundTable.jsx
 // The list of wounds on the Wound Summary page: every wound open at some point in the period.
 // Filters like the Service users list: Status (All / Open / Closed), Movement (All / New / Closed in period),
-// Wound type, Review and Treatment (All / Overdue / Upcoming), each with how many rows it would show,
+// Wound type, PI category (the pressure injury stages, plus Reportable = III / IV / Unstageable), Review and
+// Treatment (All / Overdue / Upcoming), Pre-existing and Acquired outside service (All / Yes / No),
+// each with how many rows it would show,
 // a search box and pages of PAGE_SIZE rows.
 //
 // Props:
@@ -12,7 +14,7 @@
 //             (due_review, upcoming_review, due_treatment, upcoming_treatment), or null while loading
 
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Minus, Search, TrendingDown, TrendingUp } from "lucide-react";
+import { ChevronLeft, ChevronRight, Minus, RotateCcw, Search, SlidersHorizontal, TrendingDown, TrendingUp } from "lucide-react";
 import Dropdown from "../other/Dropdown";
 import { daysFromToday, fullName, initials, niceDate, niceDuration, progressionTone, reviewNote, waterlowBand } from "./woundFields";
 import "../../css/FilterBar.css";   // the Dropdown's look (its rules also apply under .dd-host)
@@ -30,6 +32,36 @@ const MOVEMENT_CHOICES = [["all", "All"], ["new", "New in period"], ["closed", "
 // The review / treatment choices: [value, text], matched against each row's review_status / treatment_status
 // from the backend ("overdue" = the date has passed, "upcoming" = still to come; open wounds only)
 const DUE_CHOICES = [["all", "All"], ["overdue", "Overdue"], ["upcoming", "Upcoming"]];
+
+// The Yes / No choices: [value, text], matched against a true / false field of the row
+// (pre_existing = already there when the resident arrived; acquired_outside_service = caught outside the home)
+const YES_NO_CHOICES = [["all", "All"], ["yes", "Yes"], ["no", "No"]];
+
+// Keeps the rows whose field matches the choice: "yes" = true, "no" = false, "all" = every row
+function byYesNo(rows, field, choice) {
+  if (choice === "all") return rows;
+  return rows.filter((row) => Boolean(row.wound[field]) === (choice === "yes"));
+}
+
+// "Yes (12)" / "No (40)": how many of the rows have the field true / false
+function yesNoOptions(rows, field) {
+  const yes = rows.filter((row) => row.wound[field]).length;
+  return withCount(YES_NO_CHOICES, { yes, no: rows.length - yes });
+}
+
+// The pressure injury categories, in clinical order (the backend's CATEGORY_ORDER). The PI category filter always
+// lists all of them, with (0) when the period has none; any other category found in the data follows, A to Z.
+const PI_CATEGORIES = ["Category I", "Category II", "Category III", "Category IV", "Unstageable", "Suspected DTI"];
+
+// "Category III" -> "Cat III", "Suspected DTI" stays: the short text in the PI category column
+function shortCategory(category) {
+  return category.replace(/^category\s+/i, "Cat ");
+}
+
+// "Category II" -> "category_ii", "Suspected DTI" -> "suspected_dti": picks the stage's colour (Wounds.css .wd-picat--*)
+function categoryKey(category) {
+  return category.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+}
 
 // The text a row is searched by
 function searchText(row) {
@@ -86,6 +118,29 @@ function Duration({ days }) {
   );
 }
 
+// PI category: the pressure injury's stage, with a dot in the stage's colour (the same colours as the category chart).
+// Reportable stages (III / IV / Unstageable) are bold on a soft red; wounds that are not pressure injuries show "—".
+function PiCategory({ wound }) {
+  const category = wound.pressure_injury_category;
+  if (!category) return <span className="wd-muted">—</span>;
+  return (
+    <span className={`wd-picat wd-picat--${categoryKey(category)}${wound.is_reportable ? " wd-picat--report" : ""}`}
+      title={wound.is_reportable ? `${category}: reportable pressure injury` : category}>
+      <i aria-hidden="true" />{shortCategory(category)}
+    </span>
+  );
+}
+
+// One filter: its name above, the dropdown under it (full width of its column). Tinted once it is changed.
+function FilterField({ label, value, options, onChange }) {
+  return (
+    <div className="wd-ff dd-host">
+      <span className="wd-ff__label">{label}</span>
+      <Dropdown label={label} value={value} active={value !== "all"} options={options} onChange={onChange} />
+    </div>
+  );
+}
+
 // Next review / next treatment: the date, with "In 3 days" / "2 days overdue" under it.
 // status = the row's review_status / treatment_status from the backend: "overdue", "upcoming", or null
 // (closed, or no date: shown as "—"). Overdue is red, due within a week amber.
@@ -105,8 +160,11 @@ export default function WoundTable({ wounds, kpi, actions }) {
   const [status, setStatus] = useState("all");
   const [movement, setMovement] = useState("all");
   const [woundType, setWoundType] = useState("all");
+  const [piCategory, setPiCategory] = useState("all");
   const [review, setReview] = useState("all");
   const [treatment, setTreatment] = useState("all");
+  const [preExisting, setPreExisting] = useState("all");
+  const [outside, setOutside] = useState("all");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
 
@@ -138,14 +196,38 @@ export default function WoundTable({ wounds, kpi, actions }) {
     return withCount([["all", "All"], ...types.map((type) => [type, type])], counts);
   }, [rows]);
 
+  // Every pressure injury category (PI_CATEGORIES, then any other found in the data, A–Z), each with its count,
+  // after "Reportable" (Category III / IV / Unstageable together). A category with no wounds shows (0).
+  const categoryOptions = useMemo(() => {
+    const counts = { reportable: 0 };
+    PI_CATEGORIES.forEach((category) => { counts[category] = 0; });
+    const known = new Map(PI_CATEGORIES.map((category) => [category.toLowerCase(), category]));
+    rows.forEach(({ wound }) => {
+      if (!wound.pressure_injury_category) return;
+      const category = known.get(wound.pressure_injury_category.toLowerCase()) ?? wound.pressure_injury_category;
+      counts[category] = (counts[category] ?? 0) + 1;
+      if (wound.is_reportable) counts.reportable += 1;
+    });
+    const others = Object.keys(counts).filter((key) => key !== "reportable" && !PI_CATEGORIES.includes(key)).sort();
+    return withCount([["all", "All"], ["reportable", "Reportable (III / IV / Unst.)"],
+      ...[...PI_CATEGORIES, ...others].map((category) => [category, category])], counts);
+  }, [rows]);
+
+  const preExistingOptions = useMemo(() => yesNoOptions(rows, "pre_existing"), [rows]);
+  const outsideOptions = useMemo(() => yesNoOptions(rows, "acquired_outside_service"), [rows]);
+
   const byStatus = status === "all" ? rows : rows.filter((row) => Boolean(row.wound.is_open) === (status === "open"));
   const byMovement = movement === "all" ? byStatus
     : byStatus.filter((row) => (movement === "new" ? row.wound.is_new : row.wound.is_closed_in_period));
   const byType = woundType === "all" ? byMovement : byMovement.filter((row) => (row.wound.wound_type || "Unknown") === woundType);
-  const byReview = review === "all" ? byType : byType.filter((row) => row.wound.review_status === review);
+  const byCategory = piCategory === "all" ? byType
+    : byType.filter((row) => (piCategory === "reportable" ? row.wound.is_reportable : (row.wound.pressure_injury_category ?? "").toLowerCase() === piCategory.toLowerCase()));
+  const byReview = review === "all" ? byCategory : byCategory.filter((row) => row.wound.review_status === review);
   const byTreatment = treatment === "all" ? byReview : byReview.filter((row) => row.wound.treatment_status === treatment);
+  const byPreExisting = byYesNo(byTreatment, "pre_existing", preExisting);
+  const byOutside = byYesNo(byPreExisting, "acquired_outside_service", outside);
   const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const matching = words.length ? byTreatment.filter((row) => words.every((word) => row.text.includes(word))) : byTreatment;
+  const matching = words.length ? byOutside.filter((row) => words.every((word) => row.text.includes(word))) : byOutside;
 
   const pageCount = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount - 1);   // the list got shorter: stay in range
@@ -155,8 +237,20 @@ export default function WoundTable({ wounds, kpi, actions }) {
   const onStatus = (value) => { setStatus(value); setPage(0); };
   const onMovement = (value) => { setMovement(value); setPage(0); };
   const onType = (value) => { setWoundType(value); setPage(0); };
+  const onCategory = (value) => { setPiCategory(value); setPage(0); };
   const onReview = (value) => { setReview(value); setPage(0); };
   const onTreatment = (value) => { setTreatment(value); setPage(0); };
+  const onPreExisting = (value) => { setPreExisting(value); setPage(0); };
+  const onOutside = (value) => { setOutside(value); setPage(0); };
+
+  // How many filters are changed from All, and putting them all back
+  const activeFilters = [status, movement, woundType, piCategory, review, treatment, preExisting, outside]
+    .filter((value) => value !== "all").length;
+  const clearFilters = () => {
+    [setStatus, setMovement, setWoundType, setPiCategory, setReview, setTreatment, setPreExisting, setOutside]
+      .forEach((set) => set("all"));
+    setPage(0);
+  };
 
   return (
     <section className="occ-card occ-list" aria-label="Wounds">
@@ -171,31 +265,33 @@ export default function WoundTable({ wounds, kpi, actions }) {
         </label>
       </div>
 
-      <div className="occ-list__filters wd-filters">
-        <div className="occ-filter dd-host">
-          <span className="occ-filter__label">Status</span>
-          <Dropdown className="pill" label="Status" value={status} active={status !== "all"}
-            options={statusOptions} onChange={onStatus} />
+      {/* The filters in three groups: the wound itself, what is due, and where it came from */}
+      <div className="wd-filterbar">
+        <div className="wd-filterbar__head">
+          <span className="wd-filterbar__title"><SlidersHorizontal size={14} aria-hidden="true" /> Filters</span>
+          {activeFilters > 0 && <span className="wd-filterbar__count">{activeFilters} active</span>}
+          <button type="button" className="wd-filterbar__clear" onClick={clearFilters} disabled={activeFilters === 0}>
+            <RotateCcw size={13} aria-hidden="true" /> Clear all
+          </button>
         </div>
-        <div className="occ-filter dd-host">
-          <span className="occ-filter__label">Movement</span>
-          <Dropdown className="pill" label="Movement" value={movement} active={movement !== "all"}
-            options={movementOptions} onChange={onMovement} />
-        </div>
-        <div className="occ-filter occ-filter--wide dd-host">
-          <span className="occ-filter__label">Wound type</span>
-          <Dropdown className="pill" label="Wound type" value={woundType} active={woundType !== "all"}
-            options={typeOptions} onChange={onType} />
-        </div>
-        <div className="occ-filter dd-host">
-          <span className="occ-filter__label">Review</span>
-          <Dropdown className="pill" label="Review" value={review} active={review !== "all"}
-            options={reviewOptions} onChange={onReview} />
-        </div>
-        <div className="occ-filter dd-host">
-          <span className="occ-filter__label">Treatment</span>
-          <Dropdown className="pill" label="Treatment" value={treatment} active={treatment !== "all"}
-            options={treatmentOptions} onChange={onTreatment} />
+        <div className="wd-filterbar__groups">
+          <fieldset className="wd-fgroup wd-fgroup--4">
+            <legend>Wound</legend>
+            <FilterField label="Status" value={status} options={statusOptions} onChange={onStatus} />
+            <FilterField label="Movement" value={movement} options={movementOptions} onChange={onMovement} />
+            <FilterField label="Wound type" value={woundType} options={typeOptions} onChange={onType} />
+            <FilterField label="PI category" value={piCategory} options={categoryOptions} onChange={onCategory} />
+          </fieldset>
+          <fieldset className="wd-fgroup">
+            <legend>Due</legend>
+            <FilterField label="Review" value={review} options={reviewOptions} onChange={onReview} />
+            <FilterField label="Treatment" value={treatment} options={treatmentOptions} onChange={onTreatment} />
+          </fieldset>
+          <fieldset className="wd-fgroup">
+            <legend>Origin</legend>
+            <FilterField label="Pre-existing" value={preExisting} options={preExistingOptions} onChange={onPreExisting} />
+            <FilterField label="Acquired outside service" value={outside} options={outsideOptions} onChange={onOutside} />
+          </fieldset>
         </div>
       </div>
 
@@ -205,13 +301,14 @@ export default function WoundTable({ wounds, kpi, actions }) {
             {/* Group headings over the columns: the wound, the risk, then its dates */}
             <tr className="wd-groups">
               <th aria-hidden="true"></th>
-              <th colSpan={5} className="wd-group">Wound</th>
+              <th colSpan={6} className="wd-group">Wound</th>
               <th colSpan={2} className="wd-group wd-group--next">Risk</th>
               <th colSpan={5} className="wd-group wd-group--next">Timeline</th>
             </tr>
             <tr>
               <th className="occ-left wd-sticky">Resident</th>
               <th className="occ-left">Wound type</th>
+              <th>PI category</th>
               <th className="occ-left">Description</th>
               <th>Status</th>
               <th>Progression</th>
@@ -240,8 +337,10 @@ export default function WoundTable({ wounds, kpi, actions }) {
                 </td>
                 <td className="occ-left">
                   <span className="wd-main">{wound.wound_type || "—"}</span>
-                  {wound.category && <span className="wd-sub">{wound.category}</span>}
+                  {/* other wounds' categories (leg ulcer stages) stay under the type; pressure injuries have their own column */}
+                  {wound.category && !wound.pressure_injury_category && <span className="wd-sub">{wound.category}</span>}
                 </td>
+                <td><PiCategory wound={wound} /></td>
                 <td className="occ-left"><span className="wd-desc" title={wound.description || undefined}>{wound.description || "—"}</span></td>
                 <td>
                   <span className={`wd-status wd-status--${wound.is_open ? "open" : "closed"}`}>
@@ -260,7 +359,7 @@ export default function WoundTable({ wounds, kpi, actions }) {
               </tr>
             ))}
             {shown.length === 0 && (
-              <tr><td colSpan={13} className="occ-none">No wounds match.</td></tr>
+              <tr><td colSpan={14} className="occ-none">No wounds match.</td></tr>
             )}
           </tbody>
         </table>

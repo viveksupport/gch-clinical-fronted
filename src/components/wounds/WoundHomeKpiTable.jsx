@@ -17,25 +17,26 @@ function niceNumber(value) {
   return (value ?? 0).toLocaleString();
 }
 
-// The column groups, left to right. Each says WHEN its figures are measured (note), because they differ:
-// the period columns count what happened between the dates, the others are the wounds open right now.
+// The column groups, left to right: Wounds, Pressure injuries, Reviews. Each says WHEN its figures are measured (note):
+// in Wounds, Total / Closed / New / Avg close count the period and Open / Residents are the wounds open right now
+// (the small line under each heading says which); Pressure injuries and Reviews are open right now.
 // tone = the group's colour stripe (Wounds.css .wd-grp--*).
 // columns: [key (the API field), heading, the small line under it, what it counts (shown on hover), alert (a red pill above 0)]
 const GROUPS = [
   {
-    title: "Wounds", note: "In the period", tone: "period",
+    title: "Wounds", note: "Period & current", tone: "period",
     columns: [
-      ["active_wounds", "Total", "open any time", "Wounds open at any point in the period", false],
-      ["new_wounds", "New", "recorded", "Wounds recorded in the period", false],
+      ["active_wounds", "Total", "in period", "Wounds open at any point in the period", false],
+      ["open_wounds", "Open", "now", "Wounds still open now", false],
       ["closed_wounds", "Closed", "in period", "Wounds closed in the period", false],
+      ["new_wounds", "New", "recorded", "Wounds recorded in the period", false],
       ["avg_days_to_close", "Avg close", "days", "Average days open of the wounds closed in the period", false],
+      ["residents_with_open_wounds", "Residents", "affected", "Different residents with at least one wound still open", false],
     ],
   },
   {
-    title: "Open wounds", note: "Current", live: true, tone: "open",
+    title: "Pressure injuries", note: "Current", live: true, tone: "open",
     columns: [
-      ["open_wounds", "Open", "wounds", "Wounds still open now", false],
-      ["residents_with_open_wounds", "Residents", "affected", "Different residents with at least one wound still open", false],
       ["open_pressure_injuries", "Pressure inj.", "open", "Pressure injuries still open now", true],
       ["reportable_pressure_injuries", "Reportable", "Cat III / IV / Unst.", "Open pressure injuries: Category III, IV or Unstageable", true],
     ],
@@ -131,7 +132,7 @@ export default function WoundHomeKpiTable({ homes, total, periodText, loading, e
       <div className="occ-list__head">
         <div>
           <h2 className="occ-title"><Building2 size={16} aria-hidden="true" /> Wounds by care home</h2>
-          <p>{periodText} · wounds recorded and closed in the period, and the wounds and reviews open now</p>
+          <p>{periodText} · wounds in the period, with the pressure injuries and reviews open now</p>
         </div>
       </div>
       {content}

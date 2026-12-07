@@ -254,14 +254,6 @@
 /* the list of wounds, last on the page: a gap above it, after the charts */
 .wd-table-last { margin-top: 1rem; }
 
-/* the wound list's five filters on one line: tighter gaps and narrower dropdowns than the shared .occ-filter
-   (on a narrow screen they still wrap rather than being cut off) */
-.occ-list__filters.wd-filters { flex-wrap: nowrap; gap: 8px 14px; }
-.occ-list .wd-filters .occ-filter { gap: 6px; }
-.occ-list .wd-filters .occ-filter .dd.pill .dd-btn { min-width: 120px; max-width: 170px; padding: 0 6px 0 12px; gap: 6px; }
-.occ-list .wd-filters .occ-filter--wide .dd.pill .dd-btn { min-width: 160px; }
-@media (max-width: 1200px) { .occ-list__filters.wd-filters { flex-wrap: wrap; } }
-
 /* ---------- Wound movement (about two thirds) and Clinical actions (one third), side by side ---------- */
 .wd-move-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 1rem; align-items: stretch; }
 .wd-move-row > .occ-card { margin: 0; }
@@ -477,7 +469,7 @@
   --warn: oklch(0.66 0.15 65);
   --bad: var(--destructive);
   --mild: oklch(0.55 0.12 230);
-  min-width: 1700px;   /* 13 columns; the table scrolls sideways inside its card on smaller screens */
+  min-width: 1800px;   /* 14 columns; the table scrolls sideways inside its card on smaller screens */
 }
 .wd-table-wrap { max-height: 620px; }
 
@@ -1116,4 +1108,102 @@
 
 @media (prefers-reduced-motion: reduce) {
   .wd-heal__bar, .wd-heal__value, .wd-cat__bar, .wd-net__bar { animation: none; }
+}
+
+/* ---------- the wound list's PI category column (WoundTable.jsx PiCategory) ----------
+   a dot in the stage's colour (the same colours as the category chart above), then "Cat II";
+   reportable stages (III / IV / Unstageable) sit on a soft red with bold text */
+.wd-picat {
+  --cat: var(--muted-foreground);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--foreground);
+  background: var(--muted);
+}
+.wd-picat i { width: 7px; height: 7px; border-radius: 50%; background: var(--cat); }
+.wd-picat--report {
+  font-weight: 700;
+  color: var(--bad);
+  background: color-mix(in oklab, var(--bad) 9%, var(--card));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--bad) 25%, var(--card));
+}
+.wd-picat--category_i    { --cat: #f2b35a; }
+.wd-picat--category_ii   { --cat: #e8833a; }
+.wd-picat--category_iii  { --cat: #d9512c; }
+.wd-picat--category_iv   { --cat: #a3201f; }
+.wd-picat--unstageable   { --cat: #6d3a8c; }
+.wd-picat--suspected_dti { --cat: #9b7bb8; }
+
+/* ---------- the wound list's filter panel (WoundTable.jsx: .wd-filterbar) ----------
+   a head line (Filters · n active · Clear all), then three groups side by side: Wound (4 filters), Due (2), Origin (2).
+   Each filter has its name above a full-width dropdown, so the columns line up. */
+.wd-filterbar {
+  padding: 12px 18px 16px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in oklab, var(--primary) 3%, var(--card));
+}
+.wd-filterbar__head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.wd-filterbar__title {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 0.78rem; font-weight: 700; color: var(--foreground);
+}
+.wd-filterbar__title svg { color: var(--primary); }
+.wd-filterbar__count {
+  padding: 1px 8px; border-radius: 999px;
+  font-size: 0.66rem; font-weight: 700;
+  color: var(--primary); background: color-mix(in oklab, var(--primary) 12%, var(--card));
+}
+.wd-filterbar__clear {
+  display: inline-flex; align-items: center; gap: 5px; margin-left: auto;
+  padding: 4px 10px; border: 0; border-radius: 6px;
+  font: inherit; font-size: 0.72rem; font-weight: 600;
+  color: var(--primary); background: transparent; cursor: pointer;
+}
+.wd-filterbar__clear:hover:not(:disabled) { background: color-mix(in oklab, var(--primary) 9%, var(--card)); }
+.wd-filterbar__clear:disabled { color: var(--muted-foreground); opacity: 0.55; cursor: default; }
+
+/* the three groups share one row of 8 equal columns: 4 + 2 + 2 */
+.wd-filterbar__groups { display: grid; grid-template-columns: 4fr 2fr 2fr; gap: 0; }
+.wd-fgroup {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px;
+  min-width: 0; margin: 0; padding: 0 16px; border: 0;
+  border-left: 1px solid var(--border);
+}
+.wd-fgroup:first-child { padding-left: 0; border-left: 0; }
+.wd-fgroup:last-child { padding-right: 0; }
+.wd-fgroup--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.wd-fgroup legend {
+  float: left; width: 100%; grid-column: 1 / -1; padding: 0; margin-bottom: 2px;
+  font-size: 0.62rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--primary);
+}
+
+/* one filter: its name above, the dropdown filling the column */
+.wd-ff { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.wd-ff__label {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 0.68rem; font-weight: 600; color: var(--muted-foreground);
+}
+.wd-ff .dd-btn { height: 34px; font-size: 12.5px; border-radius: 8px; }
+.wd-ff .dd-list { min-width: 100%; width: max-content; max-width: 280px; font-size: 13px; }
+/* a changed filter is tinted, like the pills elsewhere */
+.wd-ff .dd.active .dd-btn {
+  border-color: color-mix(in oklab, var(--primary) 45%, var(--card));
+  background: color-mix(in oklab, var(--primary) 8%, var(--card));
+  color: var(--primary);
+  font-weight: 600;
+}
+
+/* narrower screens: the groups stack, each keeping its filters in a row */
+@media (max-width: 1400px) {
+  .wd-filterbar__groups { grid-template-columns: 1fr 1fr; row-gap: 14px; }
+  .wd-fgroup--4 { grid-column: 1 / -1; padding-right: 0; }
+  .wd-fgroup:nth-child(2) { padding-left: 0; border-left: 0; }
 }

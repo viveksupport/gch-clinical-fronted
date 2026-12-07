@@ -6,17 +6,37 @@
 //   1. State:  the filters (period and care homes).
 //   2. Homes:  the care homes from the master data API (useMasterData), already cut down to this user's homes.
 //   3. Data:   POST /clinical/infections (useInfections): the infections open at some point in the period, plus kpi_count.
-//   4. Body:   InfectionKpiCards on top, then InfectionTable.
+//              POST /clinical/infection_breakdown (useInfectionBreakdown): open / closed per home and per type,
+//              new / resolved per month, and the open infections' reviews due or upcoming.
+//              POST /clinical/infection_kpi (useInfectionKpi): the same KPI counts for each home (the care home table).
+//              POST /clinical/infection_outcome (useInfectionOutcome): days to resolve, and types per care home.
+//   4. Body:   InfectionKpiCards on top, then InfectionTabs with two tabs:
+//                Clinical overview      InfectionHomeKpiTable (the cards per care home), InfectionMovementChart with
+//                                       InfectionReviewPanel beside it, then the two InfectionRankLists (homes, types)
+//                Outcome & resolution   InfectionResolutionChart, then InfectionTypeHeatmap
+//              and InfectionTable (the list of infections) at the end of the page, under whichever tab is open.
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { Building2, LayoutDashboard, Microscope, Timer } from "lucide-react";
 import PageHeader from "../components/other/PageHeader";
 import FilterBar from "../components/other/FilterBar";
 import Loader from "../components/other/Loader";
+import InfectionHomeKpiTable from "../components/infections/InfectionHomeKpiTable";
 import InfectionKpiCards from "../components/infections/InfectionKpiCards";
+import InfectionMovementChart from "../components/infections/InfectionMovementChart";
+import InfectionRankList from "../components/infections/InfectionRankList";
+import InfectionResolutionChart from "../components/infections/InfectionResolutionChart";
+import InfectionReviewPanel from "../components/infections/InfectionReviewPanel";
+import InfectionTabs from "../components/infections/InfectionTabs";
+import InfectionTypeHeatmap from "../components/infections/InfectionTypeHeatmap";
 import InfectionTable from "../components/infections/InfectionTable";
 import { startingFilters } from "../utils/filterDates";
 import { useMasterData } from "../hooks/useMasterData";
+import { useInfectionBreakdown } from "../hooks/useInfectionBreakdown";
+import { useInfectionKpi } from "../hooks/useInfectionKpi";
+import { useInfectionOutcome } from "../hooks/useInfectionOutcome";
 import { useInfections } from "../hooks/useInfections";
+import { niceDate } from "../components/wounds/woundFields";
 import "../css/Occupancy.css";    // the shared cards, list and table look
 import "../css/Wounds.css";       // the shared list cells (resident, status, review...)
 import "../css/Infections.css";
@@ -27,11 +47,18 @@ const DEFAULT_FILTERS = startingFilters("6");
 // The "Date range" choices: last 1, 3 or 6 months, or a custom From / To range.
 const RANGE_CHOICES = ["1", "3", "6", "custom"];
 
+// The tabs under the KPI cards
+const INFECTION_TABS = [
+  { id: "overview", title: "Clinical overview", note: "Homes, movement, reviews and types", icon: LayoutDashboard },
+  { id: "outcome", title: "Outcome & resolution", note: "Time to resolve and types by home", icon: Timer },
+];
+
 export default function Infections() {
   // ---- 1. The filters ----
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const updateFilters = (changes) => setFilters((old) => ({ ...old, ...changes }));
   const resetFilters = () => setFilters(DEFAULT_FILTERS);
+  const [tab, setTab] = useState(INFECTION_TABS[0].id);   // the tab under the KPI cards
 
   // ---- 2. The care homes: the picked ones, or all of them ----
   const master = useMasterData();   // { homes, loading, error }
@@ -39,6 +66,21 @@ export default function Infections() {
 
   // ---- 3. The data ----
   const infections = useInfections(filters.startDate, filters.endDate, homeIds);
+  const breakdown = useInfectionBreakdown(filters.startDate, filters.endDate, homeIds);
+  const homeKpi = useInfectionKpi(filters.startDate, filters.endDate, homeIds);   // the KPI counts per care home
+  const outcome = useInfectionOutcome(filters.startDate, filters.endDate, homeIds); // the Outcome & resolution tab
+
+  // The two ranked lists' items, in the list's own shape: { id, name, open, closed, all, group }
+  const homeItems = useMemo(() => breakdown.byHome.map((row) => ({
+    id: row.home_unique_id, name: row.care_home_name, group: null,
+    open: row.open_infections, closed: row.closed_infections, all: row.all_infections,
+  })), [breakdown.byHome]);
+  const typeItems = useMemo(() => breakdown.byType.map((row) => ({
+    id: row.infection_type, name: row.infection_type, group: row.infection_group,
+    open: row.open_infections, closed: row.closed_infections, all: row.all_infections,
+  })), [breakdown.byType]);
+
+  const periodText = `${niceDate(filters.startDate)} – ${niceDate(filters.endDate)}`;
 
   // ---- 4. The page body ----
   let body;
@@ -50,6 +92,35 @@ export default function Infections() {
   else body = (
     <>
       <InfectionKpiCards kpi={infections.kpi} />
+
+      <InfectionTabs tabs={INFECTION_TABS} active={tab} onChange={setTab} />
+
+      {tab === "outcome" ? (
+        <div role="tabpanel" id="in-panel-outcome" aria-labelledby="in-tab-outcome" className="in-ov wd-tab-panel">
+          <InfectionResolutionChart ranges={outcome.resolution} periodText={periodText}
+            loading={outcome.loading} error={outcome.error} />
+          <InfectionTypeHeatmap types={outcome.types} homes={outcome.byHome} periodText={periodText}
+            loading={outcome.loading} error={outcome.error} />
+        </div>
+      ) : (
+        <div role="tabpanel" id="in-panel-overview" aria-labelledby="in-tab-overview" className="in-ov wd-tab-panel">
+          <InfectionHomeKpiTable homes={homeKpi.byHome} total={homeKpi.kpi} periodText={periodText}
+            loading={homeKpi.loading} error={homeKpi.error} />
+          <div className="in-ov__row in-ov__row--wide">
+            <InfectionMovementChart months={breakdown.byMonth} periodText={periodText}
+              loading={breakdown.loading} error={breakdown.error} />
+            <InfectionReviewPanel counts={breakdown.reviews} loading={breakdown.loading} error={breakdown.error} />
+          </div>
+          <div className="in-ov__row">
+            <InfectionRankList title="Infections by care home" subtitle="Open now and cleared in the period, per home"
+              icon={Building2} items={homeItems} unit={["home", "homes"]} loading={breakdown.loading} error={breakdown.error} />
+            <InfectionRankList title="Infections by type" subtitle="Respiratory and UTI tagged, most common first"
+              icon={Microscope} items={typeItems} unit={["type", "types"]} loading={breakdown.loading} error={breakdown.error} />
+          </div>
+        </div>
+      )}
+
+      {/* The list of infections: the end of the page, the same under both tabs (its filters stay when the tab changes) */}
       <InfectionTable infections={infections.data} />
     </>
   );
