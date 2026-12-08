@@ -9,11 +9,14 @@
 //              POST /clinical/infection_breakdown (useInfectionBreakdown): open / closed per home and per type,
 //              new / resolved per month, and the open infections' reviews due or upcoming.
 //              POST /clinical/infection_kpi (useInfectionKpi): the same KPI counts for each home (the care home table).
-//              POST /clinical/infection_outcome (useInfectionOutcome): days to resolve, and types per care home.
+//              POST /clinical/infection_risk (useInfectionRisk): the open infections by risk band.
+//              POST /clinical/infection_outcome (useInfectionOutcome): days to resolve, admission origin, and types per
+//              care home.
 //   4. Body:   InfectionKpiCards on top, then InfectionTabs with two tabs:
-//                Clinical overview      InfectionHomeKpiTable (the cards per care home), InfectionMovementChart with
-//                                       InfectionReviewPanel beside it, then the two InfectionRankLists (homes, types)
-//                Outcome & resolution   InfectionResolutionChart, then InfectionTypeHeatmap
+//                Clinical overview      InfectionHomeKpiTable (the cards per care home), InfectionMovementChart,
+//                                       InfectionRiskChart and InfectionReviewPanel side by side, then the two InfectionRankLists (homes, types)
+//                Outcome & resolution   InfectionResolutionChart with InfectionAdmissionPanel beside it,
+//                                       then InfectionTypeHeatmap
 //              and InfectionTable (the list of infections) at the end of the page, under whichever tab is open.
 
 import { useMemo, useState } from "react";
@@ -21,12 +24,14 @@ import { Building2, LayoutDashboard, Microscope, Timer } from "lucide-react";
 import PageHeader from "../components/other/PageHeader";
 import FilterBar from "../components/other/FilterBar";
 import Loader from "../components/other/Loader";
+import InfectionAdmissionPanel from "../components/infections/InfectionAdmissionPanel";
 import InfectionHomeKpiTable from "../components/infections/InfectionHomeKpiTable";
 import InfectionKpiCards from "../components/infections/InfectionKpiCards";
 import InfectionMovementChart from "../components/infections/InfectionMovementChart";
 import InfectionRankList from "../components/infections/InfectionRankList";
 import InfectionResolutionChart from "../components/infections/InfectionResolutionChart";
 import InfectionReviewPanel from "../components/infections/InfectionReviewPanel";
+import InfectionRiskChart from "../components/infections/InfectionRiskChart";
 import InfectionTabs from "../components/infections/InfectionTabs";
 import InfectionTypeHeatmap from "../components/infections/InfectionTypeHeatmap";
 import InfectionTable from "../components/infections/InfectionTable";
@@ -35,6 +40,7 @@ import { useMasterData } from "../hooks/useMasterData";
 import { useInfectionBreakdown } from "../hooks/useInfectionBreakdown";
 import { useInfectionKpi } from "../hooks/useInfectionKpi";
 import { useInfectionOutcome } from "../hooks/useInfectionOutcome";
+import { useInfectionRisk } from "../hooks/useInfectionRisk";
 import { useInfections } from "../hooks/useInfections";
 import { niceDate } from "../components/wounds/woundFields";
 import "../css/Occupancy.css";    // the shared cards, list and table look
@@ -50,7 +56,7 @@ const RANGE_CHOICES = ["1", "3", "6", "custom"];
 // The tabs under the KPI cards
 const INFECTION_TABS = [
   { id: "overview", title: "Clinical overview", note: "Homes, movement, reviews and types", icon: LayoutDashboard },
-  { id: "outcome", title: "Outcome & resolution", note: "Time to resolve and types by home", icon: Timer },
+  { id: "outcome", title: "Outcome & resolution", note: "Time to resolve, admission origin and types by home", icon: Timer },
 ];
 
 export default function Infections() {
@@ -69,6 +75,7 @@ export default function Infections() {
   const breakdown = useInfectionBreakdown(filters.startDate, filters.endDate, homeIds);
   const homeKpi = useInfectionKpi(filters.startDate, filters.endDate, homeIds);   // the KPI counts per care home
   const outcome = useInfectionOutcome(filters.startDate, filters.endDate, homeIds); // the Outcome & resolution tab
+  const risk = useInfectionRisk(filters.startDate, filters.endDate, homeIds);       // the Infection risk score card
 
   // The two ranked lists' items, in the list's own shape: { id, name, open, closed, all, group }
   const homeItems = useMemo(() => breakdown.byHome.map((row) => ({
@@ -97,8 +104,12 @@ export default function Infections() {
 
       {tab === "outcome" ? (
         <div role="tabpanel" id="in-panel-outcome" aria-labelledby="in-tab-outcome" className="in-ov wd-tab-panel">
-          <InfectionResolutionChart ranges={outcome.resolution} periodText={periodText}
-            loading={outcome.loading} error={outcome.error} />
+          <div className="in-ov__row in-ov__row--outcome">
+            <InfectionResolutionChart ranges={outcome.resolution} periodText={periodText}
+              loading={outcome.loading} error={outcome.error} />
+            <InfectionAdmissionPanel counts={outcome.admission} periodText={periodText}
+              loading={outcome.loading} error={outcome.error} />
+          </div>
           <InfectionTypeHeatmap types={outcome.types} homes={outcome.byHome} periodText={periodText}
             loading={outcome.loading} error={outcome.error} />
         </div>
@@ -106,9 +117,10 @@ export default function Infections() {
         <div role="tabpanel" id="in-panel-overview" aria-labelledby="in-tab-overview" className="in-ov wd-tab-panel">
           <InfectionHomeKpiTable homes={homeKpi.byHome} total={homeKpi.kpi} periodText={periodText}
             loading={homeKpi.loading} error={homeKpi.error} />
-          <div className="in-ov__row in-ov__row--wide">
+          <div className="in-ov__row in-ov__row--three">
             <InfectionMovementChart months={breakdown.byMonth} periodText={periodText}
               loading={breakdown.loading} error={breakdown.error} />
+            <InfectionRiskChart bands={risk.bands} total={risk.total} loading={risk.loading} error={risk.error} />
             <InfectionReviewPanel counts={breakdown.reviews} loading={breakdown.loading} error={breakdown.error} />
           </div>
           <div className="in-ov__row">

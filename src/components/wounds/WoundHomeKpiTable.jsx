@@ -3,6 +3,8 @@
 // Built on the Occupancy page's care home summary (HomeKpiTable.jsx, the .occ-home-table classes), with its own
 // touches in Wounds.css (.wd-home-kpi): a colour stripe per group, two-line column headings, a left-aligned
 // name column that stays put when the table scrolls sideways, and soft red pills for the numbers that need action.
+// Click a column heading (or Name) to sort the homes by it: 1st click highest / Z–A first for numbers and A–Z for
+// names, 2nd click the other way, 3rd click back to A–Z by name. The Portfolio total row always stays at the bottom.
 //
 // Props:
 //   homes      = useWoundKpi().byHome: [{ home_unique_id, care_home_name, active_wounds, new_wounds, ... }]
@@ -10,7 +12,8 @@
 //   periodText = "1 Jun 2026 – 4 Dec 2026"
 //   loading, error
 
-import { Building2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Building2 } from "lucide-react";
 
 // 1234 → "1,234"
 function niceNumber(value) {
@@ -72,7 +75,43 @@ function FigureCells({ figures }) {
   )));
 }
 
+// The arrow for a heading: ↕ not sorted, ↑ lowest / A–Z first, ↓ highest / Z–A first
+function SortArrow({ active, dir }) {
+  const Arrow = !active ? ArrowUpDown : dir === "asc" ? ArrowUp : ArrowDown;
+  return <Arrow size={11} strokeWidth={2.25} aria-hidden="true" />;
+}
+
+// Sorts the homes by sort = { key, dir }: "name" by care home name, else by that field's number
+// (an empty number, e.g. no average, always last); no key = as the API sent them (A to Z)
+function sortHomes(homes, sort) {
+  if (!sort.key) return homes;
+  const sign = sort.dir === "asc" ? 1 : -1;
+  return [...homes].sort((a, b) => {
+    if (sort.key === "name") {
+      return (a.care_home_name || a.home_unique_id).localeCompare(b.care_home_name || b.home_unique_id) * sign;
+    }
+    const x = a[sort.key];
+    const y = b[sort.key];
+    if (x == null && y == null) return 0;
+    if (x == null) return 1;
+    if (y == null) return -1;
+    return (x - y) * sign;
+  });
+}
+
 export default function WoundHomeKpiTable({ homes, total, periodText, loading, error }) {
+  const [sort, setSort] = useState({ key: null, dir: "desc" });
+  const sortedHomes = useMemo(() => sortHomes(homes, sort), [homes, sort]);
+
+  // A new column starts with the biggest numbers first (names A–Z); the same column flips, then clears
+  const onSort = (key) => setSort((old) => {
+    const first = key === "name" ? "asc" : "desc";
+    if (old.key !== key) return { key, dir: first };
+    if (old.dir === first) return { key, dir: first === "asc" ? "desc" : "asc" };
+    return { key: null, dir: "desc" };
+  });
+  const ariaSort = (key) => (sort.key === key ? (sort.dir === "asc" ? "ascending" : "descending") : "none");
+
   let content;
   if (loading) content = <p className="occ-none">Loading care home summary…</p>;
   else if (error) content = <p className="occ-none">Could not load the care home summary ({error}).</p>;
@@ -98,17 +137,25 @@ export default function WoundHomeKpiTable({ homes, total, periodText, loading, e
             ))}
           </tr>
           <tr className="occ-sub-row">
-            <th className="wd-name-col">Name</th>
+            <th className="wd-name-col" aria-sort={ariaSort("name")}>
+              <button type="button" className={`wd-sort${sort.key === "name" ? " is-active" : ""}`}
+                onClick={() => onSort("name")} title="Sort by care home name">
+                Name<SortArrow active={sort.key === "name"} dir={sort.dir} />
+              </button>
+            </th>
             {GROUPS.flatMap((group) => group.columns.map(([field, title, hint, help], index) => (
-              <th key={field} className={`num ${index === 0 ? "grp" : ""}`} title={help}>
-                <span className="wd-col__title">{title}</span>
-                <span className="wd-col__hint">{hint}</span>
+              <th key={field} className={`num ${index === 0 ? "grp" : ""}`} title={help} aria-sort={ariaSort(field)}>
+                <button type="button" className={`wd-sort wd-sort--stack${sort.key === field ? " is-active" : ""}`}
+                  onClick={() => onSort(field)}>
+                  <span className="wd-col__title">{title}<SortArrow active={sort.key === field} dir={sort.dir} /></span>
+                  <span className="wd-col__hint">{hint}</span>
+                </button>
               </th>
             )))}
           </tr>
         </thead>
         <tbody>
-          {homes.map((home) => (
+          {sortedHomes.map((home) => (
             <tr key={home.home_unique_id}>
               <td className="occ-name wd-name-col">{home.care_home_name || home.home_unique_id}</td>
               <FigureCells figures={home} />

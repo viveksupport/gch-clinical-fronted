@@ -49,6 +49,19 @@ export function getInfectionKpi(startDate, endDate, homeIds) {
   });
 }
 
+// POST /clinical/infection_risk   the same body as /clinical/infections   (backend: routers/infection_risk.py)
+//   returns: { status, message, data: { total_open_infections,
+//     bands: [{ band, min_score, max_score, count, percentage, infections: [{ care_plan_id, care_home_name, first_name,
+//       last_name, infection_type, age_score, barrier_score, review_score, risk_score, band, ... }] }] } }
+//   open infections only, Critical first
+export function getInfectionRisk(startDate, endDate, homeIds) {
+  return postwithbody("/clinical/infection_risk", {
+    start_date: startDate,
+    end_date: endDate,
+    home_unique_ids: homeIds,
+  });
+}
+
 export function getInfectionOutcome(startDate, endDate, homeIds) {
   return postwithbody("/clinical/infection_outcome", {
     start_date: startDate,

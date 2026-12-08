@@ -86,8 +86,16 @@
 }
 .in-ov__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; align-items: stretch; }
 .in-ov__row--wide { grid-template-columns: minmax(0, 7fr) minmax(300px, 3fr); }
+.in-ov__row--outcome { grid-template-columns: minmax(0, 6fr) minmax(380px, 4fr); }   /* Time to resolve + Admission origin */
 .in-ov .occ-card { margin: 0; }
-@media (max-width: 1100px) { .in-ov__row, .in-ov__row--wide { grid-template-columns: minmax(0, 1fr); } }
+/* Infection movement, Infection risk score and Reviews in one row; on narrower screens the movement chart takes
+   the full width with the two cards side by side under it, then everything stacks below 1100px */
+.in-ov__row--three { grid-template-columns: minmax(0, 5fr) minmax(290px, 3fr) minmax(280px, 3fr); }
+@media (max-width: 1500px) {
+  .in-ov__row--three { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .in-ov__row--three > :first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 1100px) { .in-ov__row, .in-ov__row--wide, .in-ov__row--outcome, .in-ov__row--three { grid-template-columns: minmax(0, 1fr); } }
 
 /* every overview card: a soft tinted top band with the title, the body, a foot line */
 .in-panel { display: flex; flex-direction: column; overflow: visible; }
@@ -492,3 +500,73 @@
   font-weight: 700; color: var(--in-ink); background: var(--in-foot); font-variant-numeric: tabular-nums;
 }
 .in-heat__table tfoot .in-heat__home { z-index: 3; background: var(--in-foot); }
+
+/* ---------- Infection admission origin (InfectionAdmissionPanel.jsx): total, two big figures, split bar, note ----------
+   Big count figures instead of a ring (so it reads differently from the Reviews panel), in its own colours:
+     acquired in care      teal   #1f9bb0
+     present on admission  amber  #e9a23b */
+.in-adm { --in-care: #1f9bb0; --in-poa: #e9a23b; }
+.in-adm__body { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; gap: 14px; padding: 18px 22px; }
+
+/* the total: label on the left, the number on the right, on a thin line */
+.in-adm__total {
+  display: flex; align-items: baseline; justify-content: space-between;
+  padding-bottom: 10px; border-bottom: 1px dashed var(--border);
+}
+.in-adm__total span { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--in-soft); }
+.in-adm__total b { font-size: 1.15rem; font-weight: 700; color: var(--in-ink); font-variant-numeric: tabular-nums; }
+
+/* the two big figures side by side, a coloured bar down the left of each */
+.in-adm__figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.in-adm__fig {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 14px 16px; border-radius: 10px; border-left: 4px solid var(--tone);
+  background: color-mix(in oklab, var(--tone) 7%, var(--card));
+}
+.in-adm__fig--poa { --tone: var(--in-poa); }
+.in-adm__fig--care { --tone: var(--in-care); }
+.in-adm__fig-name { display: inline-flex; align-items: center; gap: 8px; font-size: 0.76rem; font-weight: 600; color: var(--in-ink); }
+.in-adm__fig-icon {
+  display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 7px;
+  color: #fff; background: var(--tone);
+}
+.in-adm__fig-count { font-size: 2.2rem; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; color: var(--in-ink); font-variant-numeric: tabular-nums; }
+.in-adm__fig-foot { display: inline-flex; align-items: center; gap: 6px; font-size: 0.7rem; color: var(--in-soft); }
+.in-adm__pill {
+  padding: 1px 7px; border-radius: 999px; font-size: 0.68rem; font-weight: 700; font-variant-numeric: tabular-nums;
+  color: var(--in-ink); background: color-mix(in oklab, var(--tone) 22%, var(--card));
+}
+
+/* the split bar: the two counts as parts of one bar */
+.in-adm__split { display: flex; gap: 3px; height: 12px; border-radius: 999px; overflow: hidden; background: var(--muted); }
+.in-adm__seg { flex-basis: 0; min-width: 6px; transition: flex-grow 0.6s ease; }
+.in-adm__seg--poa { background: var(--in-poa); }
+.in-adm__seg--care { background: var(--in-care); }
+@media (prefers-reduced-motion: reduce) { .in-adm__seg { transition: none; } }
+.in-adm__split-key { display: flex; justify-content: space-between; margin-top: -6px; font-size: 0.7rem; color: var(--in-soft); font-variant-numeric: tabular-nums; }
+.in-adm__key { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 3px; vertical-align: -1px; }
+.in-adm__key--poa { background: var(--in-poa); }
+.in-adm__key--care { background: var(--in-care); }
+
+/* the note when any were acquired in care */
+.in-adm__note {
+  display: flex; align-items: flex-start; gap: 8px; margin: 0;
+  padding: 10px 13px; border-radius: 8px;
+  font-size: 0.74rem; line-height: 1.4; color: #11606e;
+  background: color-mix(in oklab, var(--in-care) 9%, var(--card));
+}
+.in-adm__note svg { flex: none; margin-top: 1px; color: var(--in-care); }
+
+/* ---------- Infection risk score (InfectionRiskChart.jsx): uses the Wound risk score card's .wd-rsc classes
+   (Wounds.css); only the head and side padding follow the infection cards ---------- */
+.in-risk .in-panel__head, .in-risk .occ-card-foot { padding-left: 1rem; padding-right: 1rem; }
+
+/* ---------- Sortable column headings (InfectionTable.jsx SortHeader) ---------- */
+.in-sort {
+  display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none;
+  font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; cursor: pointer;
+}
+.in-sort svg { flex: none; opacity: 0.35; transition: opacity 0.15s ease; }
+.in-sort:hover svg, .in-sort.is-active svg { opacity: 1; }
+.in-sort.is-active { color: var(--primary); }
+.in-sort:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 3px; }

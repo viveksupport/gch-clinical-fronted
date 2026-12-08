@@ -2,13 +2,16 @@
 // The list of infections on the Infection Register page: every infection open at some point in the period.
 // Same look as the wound list (the .wd- classes in Wounds.css) and the same kind of filters:
 // Status (All / Open / Cleared), Movement (All / New / Cleared in period), Infection type and Source
-// (All / Home-acquired / On admission), each with how many rows it would show, a search box and pages of PAGE_SIZE rows.
+// (All / Home-acquired / On admission) and Risk band (Critical / High / Medium / Routine, from the row's risk_band;
+// open infections only), each with how many rows it would show, a search box and pages of PAGE_SIZE rows.
+// Click a column heading to sort by it (first click: A–Z / lowest first, second: Z–A / highest first,
+// third: back to the API's order); empty values always go last.
 //
 // Props:
 //   infections = the period's infections (straight from the API's data)
 
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Home, LogIn, Search, ShieldAlert } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Home, LogIn, Search, ShieldAlert } from "lucide-react";
 import Dropdown from "../other/Dropdown";
 import { antibioticsText, courseDays, daysFromToday, fullName, initials, niceDate, niceDays, reviewNote } from "./infectionFields";
 import "../../css/FilterBar.css";   // the Dropdown's look (its rules also apply under .dd-host)
@@ -28,6 +31,57 @@ const MOVEMENT_CHOICES = [["all", "All"], ["new", "New in period"], ["cleared", 
 
 // The acquired choices: [value, text]. "home" = caught in the home, "admission" = came in with it.
 const ACQUIRED_CHOICES = [["all", "All"], ["home", "Home-acquired"], ["admission", "On admission"]];
+
+// The risk bands, highest first (the backend's infection_risk_service BANDS). Cleared infections have no band.
+const RISK_BANDS = ["Critical", "High", "Medium", "Routine"];
+
+// The value each column sorts by (text in lower case, dates as time numbers, yes / no as 1 / 0; null = empty)
+const time = (value) => (value ? new Date(value).getTime() : null);
+const SORT_VALUES = {
+  resident: (i) => fullName(i).toLowerCase(),
+  infection_type: (i) => (i.infection_type || "").toLowerCase() || null,
+  description: (i) => (i.description || "").toLowerCase() || null,
+  status: (i) => (i.is_open ? 1 : 0),
+  new: (i) => (i.is_new ? 1 : 0),
+  risk_score: (i) => i.risk_score ?? null,
+  source: (i) => (i.acquired_on_admission ? 1 : 0),
+  barrier: (i) => (i.needs_barrier_nursing ? 1 : 0),
+  antibiotics: (i) => time(i.antibiotics_start_date),
+  duration: (i) => i.days_to_clear,
+  started: (i) => time(i.date_started),
+  cleared: (i) => time(i.date_cleared),
+  next_review: (i) => (i.is_open ? time(i.next_review_date) : null),
+};
+
+// Sorts the rows by sort = { key, dir: "asc" | "desc" }; empty values last whichever way; no key = as they are
+function sortRows(rows, sort) {
+  if (!sort.key) return rows;
+  const valueOf = SORT_VALUES[sort.key];
+  const sign = sort.dir === "asc" ? 1 : -1;
+  return [...rows].sort((a, b) => {
+    const x = valueOf(a.infection);
+    const y = valueOf(b.infection);
+    if (x === null && y === null) return 0;
+    if (x === null) return 1;
+    if (y === null) return -1;
+    if (typeof x === "string") return x.localeCompare(y) * sign;
+    return (x - y) * sign;
+  });
+}
+
+// A column heading that sorts: the label and an arrow (↕ not sorted, ↑ lowest first, ↓ highest first)
+function SortHeader({ label, sortKey, sort, onSort, className }) {
+  const active = sort.key === sortKey;
+  const Arrow = !active ? ArrowUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown;
+  return (
+    <th className={className} aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
+      <button type="button" className={`in-sort${active ? " is-active" : ""}`} onClick={() => onSort(sortKey)}
+        title={`Sort by ${label.toLowerCase()}`}>
+        {label}<Arrow size={12} strokeWidth={2.25} aria-hidden="true" />
+      </button>
+    </th>
+  );
+}
 
 // The text a row is searched by
 function searchText(row) {
@@ -78,6 +132,19 @@ function Duration({ infection }) {
   );
 }
 
+// Risk score: one split badge, the score on a soft tint of the band's colour, the band name beside it
+// (the wound list's .wd-rscore classes in Wounds.css); cleared infections have no score ("—")
+function RiskScore({ infection }) {
+  if (infection.risk_score == null || !infection.risk_band) return <span className="wd-muted">—</span>;
+  return (
+    <span className={`wd-rscore wd-rscore--${infection.risk_band.toLowerCase()}`}
+      title={`Risk score ${infection.risk_score}%: ${infection.risk_band}`}>
+      <b>{infection.risk_score.toFixed(1)}%</b>
+      <em>{infection.risk_band}</em>
+    </span>
+  );
+}
+
 // Next review: the date, with "In 3 days" / "2 days overdue" under it. Cleared infections need no review, so "—".
 function NextReview({ infection }) {
   if (!infection.is_open || !infection.next_review_date) return <span className="wd-muted">—</span>;
@@ -96,6 +163,8 @@ export default function InfectionTable({ infections }) {
   const [movement, setMovement] = useState("all");
   const [infectionType, setInfectionType] = useState("all");
   const [acquired, setAcquired] = useState("all");
+  const [riskBand, setRiskBand] = useState("all");
+  const [sort, setSort] = useState({ key: null, dir: "asc" });   // the column the list is sorted by
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
 
@@ -116,6 +185,15 @@ export default function InfectionTable({ infections }) {
     return withCount(ACQUIRED_CHOICES, { admission, home: rows.length - admission });
   }, [rows]);
 
+  // The four risk bands, highest first, each with how many open infections are in it
+  const riskOptions = useMemo(() => {
+    const counts = {};
+    rows.forEach(({ infection }) => {
+      if (infection.risk_band) counts[infection.risk_band] = (counts[infection.risk_band] ?? 0) + 1;
+    });
+    return withCount([["all", "All"], ...RISK_BANDS.map((band) => [band, band])], counts);
+  }, [rows]);
+
   // The infection types in this period's data, A–Z, each with its count
   const typeOptions = useMemo(() => {
     const counts = {};
@@ -134,18 +212,31 @@ export default function InfectionTable({ infections }) {
     : byMovement.filter((row) => (row.infection.infection_type || "Unknown") === infectionType);
   const byAcquired = acquired === "all" ? byType
     : byType.filter((row) => Boolean(row.infection.acquired_on_admission) === (acquired === "admission"));
+  const byRisk = riskBand === "all" ? byAcquired : byAcquired.filter((row) => row.infection.risk_band === riskBand);
   const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const matching = words.length ? byAcquired.filter((row) => words.every((word) => row.text.includes(word))) : byAcquired;
+  const matching = words.length ? byRisk.filter((row) => words.every((word) => row.text.includes(word))) : byRisk;
+
+  const sorted = useMemo(() => sortRows(matching, sort), [matching, sort]);
 
   const pageCount = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount - 1);   // the list got shorter: stay in range
-  const shown = matching.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
+  const shown = sorted.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
 
   const onSearch = (event) => { setSearch(event.target.value); setPage(0); };
   const onStatus = (value) => { setStatus(value); setPage(0); };
   const onMovement = (value) => { setMovement(value); setPage(0); };
   const onType = (value) => { setInfectionType(value); setPage(0); };
   const onAcquired = (value) => { setAcquired(value); setPage(0); };
+  const onRisk = (value) => { setRiskBand(value); setPage(0); };
+  // Same column: ascending → descending → not sorted; a new column starts ascending
+  const onSort = (key) => {
+    setSort((old) => {
+      if (old.key !== key) return { key, dir: "asc" };
+      if (old.dir === "asc") return { key, dir: "desc" };
+      return { key: null, dir: "asc" };
+    });
+    setPage(0);
+  };
 
   return (
     <section className="occ-card occ-list" aria-label="Infections">
@@ -181,6 +272,11 @@ export default function InfectionTable({ infections }) {
           <Dropdown className="pill" label="Source" value={acquired} active={acquired !== "all"}
             options={acquiredOptions} onChange={onAcquired} />
         </div>
+        <div className="occ-filter dd-host">
+          <span className="occ-filter__label">Risk band</span>
+          <Dropdown className="pill" label="Risk band" value={riskBand} active={riskBand !== "all"}
+            options={riskOptions} onChange={onRisk} />
+        </div>
       </div>
 
       <div className="occ-table-wrap wd-table-wrap">
@@ -190,22 +286,23 @@ export default function InfectionTable({ infections }) {
             <tr className="wd-groups">
               <th aria-hidden="true"></th>
               <th colSpan={4} className="wd-group">Infection</th>
-              <th colSpan={3} className="wd-group wd-group--next">Care</th>
+              <th colSpan={4} className="wd-group wd-group--next">Care</th>
               <th colSpan={4} className="wd-group wd-group--next">Timeline</th>
             </tr>
             <tr>
-              <th className="occ-left wd-sticky">Resident</th>
-              <th className="occ-left">Infection type</th>
-              <th className="occ-left">Description</th>
-              <th>Status</th>
-              <th>New</th>
-              <th className="wd-next">Source</th>
-              <th>Barrier nursing</th>
-              <th>Antibiotics</th>
-              <th className="wd-next">Duration</th>
-              <th>Started</th>
-              <th>Cleared</th>
-              <th>Next review</th>
+              <SortHeader label="Resident" sortKey="resident" sort={sort} onSort={onSort} className="occ-left wd-sticky" />
+              <SortHeader label="Infection type" sortKey="infection_type" sort={sort} onSort={onSort} className="occ-left" />
+              <SortHeader label="Description" sortKey="description" sort={sort} onSort={onSort} className="occ-left" />
+              <SortHeader label="Status" sortKey="status" sort={sort} onSort={onSort} />
+              <SortHeader label="New" sortKey="new" sort={sort} onSort={onSort} />
+              <SortHeader label="Risk score" sortKey="risk_score" sort={sort} onSort={onSort} className="wd-next" />
+              <SortHeader label="Source" sortKey="source" sort={sort} onSort={onSort} />
+              <SortHeader label="Barrier nursing" sortKey="barrier" sort={sort} onSort={onSort} />
+              <SortHeader label="Antibiotics" sortKey="antibiotics" sort={sort} onSort={onSort} />
+              <SortHeader label="Duration" sortKey="duration" sort={sort} onSort={onSort} className="wd-next" />
+              <SortHeader label="Started" sortKey="started" sort={sort} onSort={onSort} />
+              <SortHeader label="Cleared" sortKey="cleared" sort={sort} onSort={onSort} />
+              <SortHeader label="Next review" sortKey="next_review" sort={sort} onSort={onSort} />
             </tr>
           </thead>
           <tbody>
@@ -229,7 +326,8 @@ export default function InfectionTable({ infections }) {
                   </span>
                 </td>
                 <td>{infection.is_new ? <span className="wd-new">Yes</span> : <span className="wd-muted">No</span>}</td>
-                <td className="wd-next">
+                <td className="wd-next"><RiskScore infection={infection} /></td>
+                <td>
                   <Source infection={infection} />
                 </td>
                 <td>
@@ -245,7 +343,7 @@ export default function InfectionTable({ infections }) {
               </tr>
             ))}
             {shown.length === 0 && (
-              <tr><td colSpan={12} className="occ-none">No infections match.</td></tr>
+              <tr><td colSpan={13} className="occ-none">No infections match.</td></tr>
             )}
           </tbody>
         </table>

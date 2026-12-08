@@ -64,6 +64,19 @@ export function getWoundBreakdown(startDate, endDate, homeIds) {
   });
 }
 
+// POST /clinical/wound_risk   the same body as /clinical/wounds   (backend: routers/wound_risk.py)
+//   returns: { status, message, data: { total_open_wounds,
+//     bands: [{ band, min_score, max_score, count, percentage, wounds: [{ care_plan_id, care_home_name, first_name,
+//       last_name, wound_type, pressure_injury_category, severity_score, progression_score, review_score,
+//       treatment_score, age_score, risk_score, band, ... }] }] } }   open wounds only, Critical first
+export function getWoundRisk(startDate, endDate, homeIds) {
+  return postwithbody("/clinical/wound_risk", {
+    start_date: startDate,
+    end_date: endDate,
+    home_unique_ids: homeIds,
+  });
+}
+
 export function getWounds(startDate, endDate, homeIds) {
   return postwithbody("/clinical/wounds", {
     start_date: startDate,

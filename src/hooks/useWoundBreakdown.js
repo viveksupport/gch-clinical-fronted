@@ -7,6 +7,8 @@
 //     byMonth = the reply's new_closed_wound_by_month ([] until it arrives)
 //     actions = the reply's review_treatment_count: { due_review, upcoming_review, due_treatment, upcoming_treatment }
 //               (null until it arrives)
+//     origin  = the reply's wound_origin_count: { total_wounds, pre_existing, acquired_outside_service,
+//               acquired_in_service } (null until it arrives)
 //     plus loading / error, like every other data hook
 
 import { getWoundBreakdown } from "../api/woundsapi";
@@ -20,5 +22,6 @@ export function useWoundBreakdown(startDate, endDate, homeIds) {
     byType: query.data?.data?.wound_by_type ?? [],
     byMonth: query.data?.data?.new_closed_wound_by_month ?? [],
     actions: query.data?.data?.review_treatment_count ?? null,
+    origin: query.data?.data?.wound_origin_count ?? null,
   };
 }

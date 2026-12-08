@@ -3,6 +3,7 @@
 // Filters like the Service users list: Status (All / Open / Closed), Movement (All / New / Closed in period),
 // Wound type, PI category (the pressure injury stages, plus Reportable = III / IV / Unstageable), Review and
 // Treatment (All / Overdue / Upcoming), Pre-existing and Acquired outside service (All / Yes / No),
+// Risk band (Critical / High / Medium / Routine, from the row's risk_band; open wounds only),
 // each with how many rows it would show,
 // a search box and pages of PAGE_SIZE rows.
 //
@@ -14,7 +15,9 @@
 //             (due_review, upcoming_review, due_treatment, upcoming_treatment), or null while loading
 
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Minus, RotateCcw, Search, SlidersHorizontal, TrendingDown, TrendingUp } from "lucide-react";
+import {
+  ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Minus, RotateCcw, Search, SlidersHorizontal, TrendingDown, TrendingUp,
+} from "lucide-react";
 import Dropdown from "../other/Dropdown";
 import { daysFromToday, fullName, initials, niceDate, niceDuration, progressionTone, reviewNote, waterlowBand } from "./woundFields";
 import "../../css/FilterBar.css";   // the Dropdown's look (its rules also apply under .dd-host)
@@ -49,6 +52,9 @@ function yesNoOptions(rows, field) {
   return withCount(YES_NO_CHOICES, { yes, no: rows.length - yes });
 }
 
+// The risk bands, highest first (the backend's wound_risk_service BANDS). Closed wounds have no band.
+const RISK_BANDS = ["Critical", "High", "Medium", "Routine"];
+
 // The pressure injury categories, in clinical order (the backend's CATEGORY_ORDER). The PI category filter always
 // lists all of them, with (0) when the period has none; any other category found in the data follows, A to Z.
 const PI_CATEGORIES = ["Category I", "Category II", "Category III", "Category IV", "Unstageable", "Suspected DTI"];
@@ -61,6 +67,71 @@ function shortCategory(category) {
 // "Category II" -> "category_ii", "Suspected DTI" -> "suspected_dti": picks the stage's colour (Wounds.css .wd-picat--*)
 function categoryKey(category) {
   return category.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+}
+
+// ---- Sorting: click a column heading (1st click lowest / A–Z first, 2nd highest / Z–A first, 3rd the API's order);
+// empty values always go last ----
+
+// Progression from best to worst, so sorting puts Improved / Healing first and Deteriorated last
+function progressionRank(value) {
+  if (!value) return null;
+  const tone = progressionTone(value);
+  return tone === "good" ? 0 : tone === "bad" ? 2 : 1;
+}
+
+// The value each column sorts by (text in lower case, dates as time numbers, yes / no as 1 / 0; null = empty)
+const time = (value) => (value ? new Date(value).getTime() : null);
+const SORT_VALUES = {
+  resident: (w) => fullName(w).toLowerCase(),
+  wound_type: (w) => (w.wound_type || "").toLowerCase() || null,
+  // PI category in clinical order (Category I → Suspected DTI), any other category after them
+  pi_category: (w) => {
+    if (!w.pressure_injury_category) return null;
+    const index = PI_CATEGORIES.findIndex((c) => c.toLowerCase() === w.pressure_injury_category.toLowerCase());
+    return index === -1 ? PI_CATEGORIES.length : index;
+  },
+  description: (w) => (w.description || "").toLowerCase() || null,
+  status: (w) => (w.is_open ? 1 : 0),
+  progression: (w) => progressionRank(w.wound_progression),
+  new: (w) => (w.is_new ? 1 : 0),
+  risk_score: (w) => w.risk_score ?? null,
+  waterlow: (w) => w.waterlow_score ?? null,
+  duration: (w) => w.days_open,
+  recorded: (w) => time(w.date_recorded),
+  closed: (w) => time(w.date_closed),
+  close_reason: (w) => (w.close_reason || "").toLowerCase() || null,
+  next_review: (w) => (w.review_status ? time(w.next_review_date) : null),
+  next_treatment: (w) => (w.treatment_status ? time(w.next_treatment_date) : null),
+};
+
+// Sorts the rows by sort = { key, dir: "asc" | "desc" }; empty values last whichever way; no key = as they are
+function sortRows(rows, sort) {
+  if (!sort.key) return rows;
+  const valueOf = SORT_VALUES[sort.key];
+  const sign = sort.dir === "asc" ? 1 : -1;
+  return [...rows].sort((a, b) => {
+    const x = valueOf(a.wound);
+    const y = valueOf(b.wound);
+    if (x === null && y === null) return 0;
+    if (x === null) return 1;
+    if (y === null) return -1;
+    if (typeof x === "string") return x.localeCompare(y) * sign;
+    return (x - y) * sign;
+  });
+}
+
+// A column heading that sorts: the label and an arrow (↕ not sorted, ↑ lowest first, ↓ highest first)
+function SortHeader({ label, sortKey, sort, onSort, className }) {
+  const active = sort.key === sortKey;
+  const Arrow = !active ? ArrowUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown;
+  return (
+    <th className={className} aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
+      <button type="button" className={`wd-sort${active ? " is-active" : ""}`} onClick={() => onSort(sortKey)}
+        title={`Sort by ${label.toLowerCase()}`}>
+        {label}<Arrow size={12} strokeWidth={2.25} aria-hidden="true" />
+      </button>
+    </th>
+  );
 }
 
 // The text a row is searched by
@@ -131,6 +202,19 @@ function PiCategory({ wound }) {
   );
 }
 
+// Risk score: one split badge, the score on a soft tint of the band's colour, the band name beside it
+// (Wounds.css .wd-rscore--*); closed wounds have no score ("—")
+function RiskScore({ wound }) {
+  if (wound.risk_score == null || !wound.risk_band) return <span className="wd-muted">—</span>;
+  return (
+    <span className={`wd-rscore wd-rscore--${wound.risk_band.toLowerCase()}`}
+      title={`Risk score ${wound.risk_score}%: ${wound.risk_band}`}>
+      <b>{wound.risk_score.toFixed(1)}%</b>
+      <em>{wound.risk_band}</em>
+    </span>
+  );
+}
+
 // One filter: its name above, the dropdown under it (full width of its column). Tinted once it is changed.
 function FilterField({ label, value, options, onChange }) {
   return (
@@ -165,6 +249,8 @@ export default function WoundTable({ wounds, kpi, actions }) {
   const [treatment, setTreatment] = useState("all");
   const [preExisting, setPreExisting] = useState("all");
   const [outside, setOutside] = useState("all");
+  const [riskBand, setRiskBand] = useState("all");
+  const [sort, setSort] = useState({ key: null, dir: "asc" });   // the column the list is sorted by
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
 
@@ -216,6 +302,15 @@ export default function WoundTable({ wounds, kpi, actions }) {
   const preExistingOptions = useMemo(() => yesNoOptions(rows, "pre_existing"), [rows]);
   const outsideOptions = useMemo(() => yesNoOptions(rows, "acquired_outside_service"), [rows]);
 
+  // The four risk bands, highest first, each with how many open wounds are in it
+  const riskOptions = useMemo(() => {
+    const counts = {};
+    rows.forEach(({ wound }) => {
+      if (wound.risk_band) counts[wound.risk_band] = (counts[wound.risk_band] ?? 0) + 1;
+    });
+    return withCount([["all", "All"], ...RISK_BANDS.map((band) => [band, band])], counts);
+  }, [rows]);
+
   const byStatus = status === "all" ? rows : rows.filter((row) => Boolean(row.wound.is_open) === (status === "open"));
   const byMovement = movement === "all" ? byStatus
     : byStatus.filter((row) => (movement === "new" ? row.wound.is_new : row.wound.is_closed_in_period));
@@ -226,12 +321,15 @@ export default function WoundTable({ wounds, kpi, actions }) {
   const byTreatment = treatment === "all" ? byReview : byReview.filter((row) => row.wound.treatment_status === treatment);
   const byPreExisting = byYesNo(byTreatment, "pre_existing", preExisting);
   const byOutside = byYesNo(byPreExisting, "acquired_outside_service", outside);
+  const byRisk = riskBand === "all" ? byOutside : byOutside.filter((row) => row.wound.risk_band === riskBand);
   const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const matching = words.length ? byOutside.filter((row) => words.every((word) => row.text.includes(word))) : byOutside;
+  const matching = words.length ? byRisk.filter((row) => words.every((word) => row.text.includes(word))) : byRisk;
+
+  const sorted = sortRows(matching, sort);
 
   const pageCount = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount - 1);   // the list got shorter: stay in range
-  const shown = matching.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
+  const shown = sorted.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
 
   const onSearch = (event) => { setSearch(event.target.value); setPage(0); };
   const onStatus = (value) => { setStatus(value); setPage(0); };
@@ -242,12 +340,22 @@ export default function WoundTable({ wounds, kpi, actions }) {
   const onTreatment = (value) => { setTreatment(value); setPage(0); };
   const onPreExisting = (value) => { setPreExisting(value); setPage(0); };
   const onOutside = (value) => { setOutside(value); setPage(0); };
+  const onRisk = (value) => { setRiskBand(value); setPage(0); };
+  // Same column: ascending → descending → not sorted; a new column starts ascending
+  const onSort = (key) => {
+    setSort((old) => {
+      if (old.key !== key) return { key, dir: "asc" };
+      if (old.dir === "asc") return { key, dir: "desc" };
+      return { key: null, dir: "asc" };
+    });
+    setPage(0);
+  };
 
   // How many filters are changed from All, and putting them all back
-  const activeFilters = [status, movement, woundType, piCategory, review, treatment, preExisting, outside]
+  const activeFilters = [status, movement, woundType, piCategory, review, treatment, preExisting, outside, riskBand]
     .filter((value) => value !== "all").length;
   const clearFilters = () => {
-    [setStatus, setMovement, setWoundType, setPiCategory, setReview, setTreatment, setPreExisting, setOutside]
+    [setStatus, setMovement, setWoundType, setPiCategory, setReview, setTreatment, setPreExisting, setOutside, setRiskBand]
       .forEach((set) => set("all"));
     setPage(0);
   };
@@ -265,7 +373,7 @@ export default function WoundTable({ wounds, kpi, actions }) {
         </label>
       </div>
 
-      {/* The filters in three groups: the wound itself, what is due, and where it came from */}
+      {/* The filters in four groups: the wound itself, what is due, where it came from, and its risk */}
       <div className="wd-filterbar">
         <div className="wd-filterbar__head">
           <span className="wd-filterbar__title"><SlidersHorizontal size={14} aria-hidden="true" /> Filters</span>
@@ -292,6 +400,10 @@ export default function WoundTable({ wounds, kpi, actions }) {
             <FilterField label="Pre-existing" value={preExisting} options={preExistingOptions} onChange={onPreExisting} />
             <FilterField label="Acquired outside service" value={outside} options={outsideOptions} onChange={onOutside} />
           </fieldset>
+          <fieldset className="wd-fgroup wd-fgroup--1">
+            <legend>Risk</legend>
+            <FilterField label="Risk band" value={riskBand} options={riskOptions} onChange={onRisk} />
+          </fieldset>
         </div>
       </div>
 
@@ -302,24 +414,25 @@ export default function WoundTable({ wounds, kpi, actions }) {
             <tr className="wd-groups">
               <th aria-hidden="true"></th>
               <th colSpan={6} className="wd-group">Wound</th>
-              <th colSpan={2} className="wd-group wd-group--next">Risk</th>
+              <th colSpan={3} className="wd-group wd-group--next">Risk</th>
               <th colSpan={5} className="wd-group wd-group--next">Timeline</th>
             </tr>
             <tr>
-              <th className="occ-left wd-sticky">Resident</th>
-              <th className="occ-left">Wound type</th>
-              <th>PI category</th>
-              <th className="occ-left">Description</th>
-              <th>Status</th>
-              <th>Progression</th>
-              <th>New</th>
-              <th className="wd-next">Waterlow</th>
-              <th>Duration</th>
-              <th className="wd-next">Recorded</th>
-              <th>Closed</th>
-              <th>Close reason</th>
-              <th>Next review</th>
-              <th>Next treatment</th>
+              <SortHeader label="Resident" sortKey="resident" sort={sort} onSort={onSort} className="occ-left wd-sticky" />
+              <SortHeader label="Wound type" sortKey="wound_type" sort={sort} onSort={onSort} className="occ-left" />
+              <SortHeader label="PI category" sortKey="pi_category" sort={sort} onSort={onSort} />
+              <SortHeader label="Description" sortKey="description" sort={sort} onSort={onSort} className="occ-left" />
+              <SortHeader label="Status" sortKey="status" sort={sort} onSort={onSort} />
+              <SortHeader label="Progression" sortKey="progression" sort={sort} onSort={onSort} />
+              <SortHeader label="New" sortKey="new" sort={sort} onSort={onSort} />
+              <SortHeader label="Risk score" sortKey="risk_score" sort={sort} onSort={onSort} className="wd-next" />
+              <SortHeader label="Waterlow" sortKey="waterlow" sort={sort} onSort={onSort} />
+              <SortHeader label="Duration" sortKey="duration" sort={sort} onSort={onSort} />
+              <SortHeader label="Recorded" sortKey="recorded" sort={sort} onSort={onSort} className="wd-next" />
+              <SortHeader label="Closed" sortKey="closed" sort={sort} onSort={onSort} />
+              <SortHeader label="Close reason" sortKey="close_reason" sort={sort} onSort={onSort} />
+              <SortHeader label="Next review" sortKey="next_review" sort={sort} onSort={onSort} />
+              <SortHeader label="Next treatment" sortKey="next_treatment" sort={sort} onSort={onSort} />
             </tr>
           </thead>
           <tbody>
@@ -349,7 +462,8 @@ export default function WoundTable({ wounds, kpi, actions }) {
                 </td>
                 <td><Progression value={wound.wound_progression} /></td>
                 <td>{wound.is_new ? <span className="wd-new">Yes</span> : <span className="wd-muted">No</span>}</td>
-                <td className="wd-next"><Waterlow score={wound.waterlow_score} /></td>
+                <td className="wd-next"><RiskScore wound={wound} /></td>
+                <td><Waterlow score={wound.waterlow_score} /></td>
                 <td><Duration days={wound.days_open} /></td>
                 <td className="wd-next">{niceDate(wound.date_recorded)}</td>
                 <td>{wound.date_closed ? niceDate(wound.date_closed) : <span className="wd-muted">—</span>}</td>
@@ -359,7 +473,7 @@ export default function WoundTable({ wounds, kpi, actions }) {
               </tr>
             ))}
             {shown.length === 0 && (
-              <tr><td colSpan={14} className="occ-none">No wounds match.</td></tr>
+              <tr><td colSpan={15} className="occ-none">No wounds match.</td></tr>
             )}
           </tbody>
         </table>

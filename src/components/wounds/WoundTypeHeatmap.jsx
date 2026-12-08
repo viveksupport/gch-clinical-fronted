@@ -4,6 +4,8 @@
 // The count is always written in the cell, so the shade only helps the eye find the hot spots.
 // Built on the care home table (.occ-home-table: sticky headings and total row); the name column stays put
 // while the 16 type columns scroll sideways.
+// Click a heading (Name, Total or a type) to sort the homes by it: numbers highest first, names A–Z; a 2nd click
+// reverses it, a 3rd goes back to A–Z by name. The Portfolio total row always stays at the bottom.
 //
 // Props:
 //   homes      = useWoundOutcome().byHome: [{ home_unique_id, care_home_name, total_wounds, <type key>: count, ... }]
@@ -13,7 +15,8 @@
 //   labels     = optional wording, for showing other columns (e.g. pressure injury categories) the same way:
 //                { title, subtitle, columnTitle, columnNote, emptyText }; anything left out keeps the wound type wording
 
-import { Grid3x3 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Grid3x3 } from "lucide-react";
 
 const TYPE_LABELS = {
   title: "Wound types by care home",
@@ -38,8 +41,46 @@ function stepOf(value, max) {
   return Math.max(1, Math.ceil((value / max) * STEPS));
 }
 
+// The arrow for a heading: ↕ not sorted, ↑ lowest / A–Z first, ↓ highest / Z–A first
+function SortArrow({ active, dir }) {
+  const Arrow = !active ? ArrowUpDown : dir === "asc" ? ArrowUp : ArrowDown;
+  return <Arrow size={11} strokeWidth={2.25} aria-hidden="true" />;
+}
+
+// Sorts the homes by sort = { key, dir }: "name" by care home name, "total_wounds" or a type key by its count
+// (a missing count is 0); no key = as the API sent them (A to Z)
+function sortHomes(homes, sort) {
+  if (!sort.key) return homes;
+  const sign = sort.dir === "asc" ? 1 : -1;
+  return [...homes].sort((a, b) => {
+    if (sort.key === "name") {
+      return (a.care_home_name || a.home_unique_id).localeCompare(b.care_home_name || b.home_unique_id) * sign;
+    }
+    return ((a[sort.key] ?? 0) - (b[sort.key] ?? 0)) * sign;
+  });
+}
+
 export default function WoundTypeHeatmap({ homes, types, periodText, loading, error, labels }) {
   const text = { ...TYPE_LABELS, ...labels };
+  const [sort, setSort] = useState({ key: null, dir: "desc" });
+  const sortedHomes = useMemo(() => sortHomes(homes, sort), [homes, sort]);
+
+  // A new column starts with the biggest numbers first (names A–Z); the same column flips, then clears
+  const onSort = (key) => setSort((old) => {
+    const first = key === "name" ? "asc" : "desc";
+    if (old.key !== key) return { key, dir: first };
+    if (old.dir === first) return { key, dir: first === "asc" ? "desc" : "asc" };
+    return { key: null, dir: "desc" };
+  });
+  const ariaSort = (key) => (sort.key === key ? (sort.dir === "asc" ? "ascending" : "descending") : "none");
+
+  // A two-line sort heading (title + count under it), shared by Total and the type columns
+  const sortButton = (key, title, hint) => (
+    <button type="button" className={`wd-sort wd-sort--stack${sort.key === key ? " is-active" : ""}`} onClick={() => onSort(key)}>
+      <span className="wd-col__title"><span className="wd-sort__text">{title}</span><SortArrow active={sort.key === key} dir={sort.dir} /></span>
+      <span className="wd-col__hint">{hint}</span>
+    </button>
+  );
   // the busiest single home × type cell sets the top of the scale
   const max = Math.max(0, ...homes.flatMap((home) => types.map((type) => home[type.key] ?? 0)));
   const total = types.reduce((sum, type) => sum + type.count, 0);
@@ -72,21 +113,25 @@ export default function WoundTypeHeatmap({ homes, types, periodText, loading, er
             </th>
           </tr>
           <tr className="occ-sub-row">
-            <th className="wd-name-col">Name</th>
-            <th className="num wd-total-col">
-              <span className="wd-col__title">Total</span>
-              <span className="wd-col__hint">{niceNumber(total)}</span>
+            <th className="wd-name-col" aria-sort={ariaSort("name")}>
+              <button type="button" className={`wd-sort${sort.key === "name" ? " is-active" : ""}`}
+                onClick={() => onSort("name")} title="Sort by care home name">
+                Name<SortArrow active={sort.key === "name"} dir={sort.dir} />
+              </button>
+            </th>
+            <th className="num wd-total-col" aria-sort={ariaSort("total_wounds")}>
+              {sortButton("total_wounds", "Total", niceNumber(total))}
             </th>
             {types.map((type, index) => (
-              <th key={type.key} className={`num ${index === 0 ? "grp" : ""}`} title={`${type.wound_type}: ${niceNumber(type.count)} wounds`}>
-                <span className="wd-col__title">{type.wound_type}</span>
-                <span className="wd-col__hint">{niceNumber(type.count)}</span>
+              <th key={type.key} className={`num ${index === 0 ? "grp" : ""}`} title={`${type.wound_type}: ${niceNumber(type.count)} wounds`}
+                aria-sort={ariaSort(type.key)}>
+                {sortButton(type.key, type.wound_type, niceNumber(type.count))}
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {homes.map((home) => (
+          {sortedHomes.map((home) => (
             <tr key={home.home_unique_id}>
               <td className="occ-name wd-name-col">{home.care_home_name || home.home_unique_id}</td>
               <td className={`num wd-total-col occ-strong ${home.total_wounds ? "" : "occ-zero"}`}>{niceNumber(home.total_wounds)}</td>

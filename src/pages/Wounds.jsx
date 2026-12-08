@@ -12,7 +12,9 @@
 //              Pressure injuries & net movement). The outcome tab (POST /clinical/wound_outcome, useWoundOutcome):
 //              WoundHealingChart and WoundProgressionChart side by side, then WoundTypeHeatmap. The overview tab holds:
 //              WoundHomeKpiTable (the same counts per care home), then the two WoundBreakdownCharts (by home, then by type), then
-//              WoundMovementChart (new vs closed per month) with WoundActionPanel (reviews / treatments) beside it,
+//              (the care home one with WoundOriginPanel beside it: pre-existing / outside / in service; the wound type
+//              one with WoundActionPanel beside it: reviews / treatments), then WoundMovementChart (new vs closed per
+//              month) with WoundRiskChart beside it (POST /clinical/wound_risk, useWoundRisk: open wounds by risk band),
 //              and the WoundTable (the list of wounds) last. The same WoundTable (woundList) also ends the other two tabs.
 
 import { useMemo, useState } from "react";
@@ -30,6 +32,8 @@ import WoundTypeHeatmap from "../components/wounds/WoundTypeHeatmap";
 import WoundKpiCards from "../components/wounds/WoundKpiCards";
 import WoundMovementChart from "../components/wounds/WoundMovementChart";
 import WoundNetMovementChart from "../components/wounds/WoundNetMovementChart";
+import WoundOriginPanel from "../components/wounds/WoundOriginPanel";
+import WoundRiskChart from "../components/wounds/WoundRiskChart";
 import WoundTable from "../components/wounds/WoundTable";
 import { WoundTabPlaceholder, WoundTabs } from "../components/wounds/WoundTabs";
 import { niceDate } from "../components/wounds/woundFields";
@@ -39,6 +43,7 @@ import { useWoundBreakdown } from "../hooks/useWoundBreakdown";
 import { useWoundCategory } from "../hooks/useWoundCategory";
 import { useWoundKpi } from "../hooks/useWoundKpi";
 import { useWoundOutcome } from "../hooks/useWoundOutcome";
+import { useWoundRisk } from "../hooks/useWoundRisk";
 import { useWounds } from "../hooks/useWounds";
 import "../css/Occupancy.css";   // the shared cards, list and table look
 import "../css/Wounds.css";
@@ -84,6 +89,7 @@ export default function Wounds() {
   const woundKpi = useWoundKpi(filters.startDate, filters.endDate, homeIds);
   const breakdown = useWoundBreakdown(filters.startDate, filters.endDate, homeIds);
   const outcome = useWoundOutcome(filters.startDate, filters.endDate, homeIds);   // the Wound outcome & healing tab
+  const risk = useWoundRisk(filters.startDate, filters.endDate, homeIds);         // the Wound risk score card
   const category = useWoundCategory(filters.startDate, filters.endDate, homeIds); // the Pressure injuries tab
 
   // The categories per home in the heat map's shape: columns { key, wound_type, count }, rows with total_wounds
@@ -158,14 +164,21 @@ export default function Wounds() {
         <p className="empty">Could not load the charts ({breakdown.error}). Check the API is running.</p>
       ) : (
         <div className="wd-hc-pair">
-          <WoundBreakdownChart title="Open and closed wounds by care home" nameHeading="Care home" unit={["home", "homes"]} theme="indigo"
-            items={homeItems} periodText={periodText} />
-          <WoundBreakdownChart title="Open and closed wounds by wound type" nameHeading="Wound type" unit={["type", "types"]} theme="teal"
-            items={typeItems} periodText={periodText} />
+          <div className="wd-home-row">
+            <WoundBreakdownChart title="Open and closed wounds by care home" nameHeading="Care home" unit={["home", "homes"]} theme="indigo"
+              items={homeItems} periodText={periodText} />
+            <WoundOriginPanel counts={breakdown.origin} periodText={periodText}
+              loading={breakdown.loading} error={breakdown.error} />
+          </div>
+          <div className="wd-home-row">
+            <WoundBreakdownChart title="Open and closed wounds by wound type" nameHeading="Wound type" unit={["type", "types"]} theme="teal"
+              items={typeItems} periodText={periodText} />
+            <WoundActionPanel counts={breakdown.actions} loading={breakdown.loading} error={breakdown.error} />
+          </div>
           <div className="wd-move-row">
             <WoundMovementChart months={breakdown.byMonth} startDate={filters.startDate} endDate={filters.endDate}
               loading={breakdown.loading} error={breakdown.error} />
-            <WoundActionPanel counts={breakdown.actions} loading={breakdown.loading} error={breakdown.error} />
+            <WoundRiskChart bands={risk.bands} total={risk.total} loading={risk.loading} error={risk.error} />
           </div>
         </div>
       )}
