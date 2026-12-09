@@ -3,7 +3,7 @@
 // The clinical ones come from lucide-react; logout is an inline SVG at the same size and stroke, so they all look alike.
 import {
   Accessibility, BedDouble, Bandage, Brain, Cigarette, ClipboardCheck,
-  FileChartColumn, ShieldPlus, TriangleAlert,
+  FileChartColumn, ShieldPlus, Siren, TriangleAlert,
 } from "lucide-react";
 
 const lucide = { size: 16, strokeWidth: 2 };
@@ -14,6 +14,7 @@ export const Icon = {
   occupancy: <BedDouble {...lucide} />,
   wound: <Bandage {...lucide} />,
   infection: <ShieldPlus {...lucide} />,
+  accident: <Siren {...lucide} />,
   smoking: <Cigarette {...lucide} />,
   behaviour: <Brain {...lucide} />,
   dependency: <Accessibility {...lucide} />,

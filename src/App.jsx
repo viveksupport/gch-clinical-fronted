@@ -6,6 +6,7 @@ import ComingSoon from "./pages/ComingSoon";
 import Occupancy from "./pages/Occupancy";
 import Wounds from "./pages/Wounds";
 import Infections from "./pages/Infections";
+import Accidents from "./pages/Accidents";
 import { NAV_GROUPS, HOME_PATH } from "./utils/navItems";
 
 // Every sidebar item becomes a route. None of the pages are built yet, so each shows "coming soon".
@@ -15,7 +16,8 @@ const NAV_ITEMS = NAV_GROUPS.flatMap((group) => group.items);
 const OCCUPANCY = NAV_ITEMS.find((item) => item.key === "occupancy");
 const WOUND = NAV_ITEMS.find((item) => item.key === "wound");
 const INFECTION = NAV_ITEMS.find((item) => item.key === "infection");
-const BUILT = [OCCUPANCY, WOUND, INFECTION];
+const ACCIDENT = NAV_ITEMS.find((item) => item.key === "accident");
+const BUILT = [OCCUPANCY, WOUND, INFECTION, ACCIDENT];
 
 export default function App() {
   return (
@@ -30,6 +32,7 @@ export default function App() {
         <Route path="/occupancy" element={<RequireAccess code={OCCUPANCY.code}><Occupancy /></RequireAccess>} />
         <Route path={WOUND.path} element={<RequireAccess code={WOUND.code}><Wounds /></RequireAccess>} />
         <Route path={INFECTION.path} element={<RequireAccess code={INFECTION.code}><Infections /></RequireAccess>} />
+        <Route path={ACCIDENT.path} element={<RequireAccess code={ACCIDENT.code}><Accidents /></RequireAccess>} />
 
         {NAV_ITEMS.filter((item) => !BUILT.includes(item)).map((item) => (
           <Route
