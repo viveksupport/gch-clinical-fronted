@@ -5,6 +5,8 @@
 // a closed category filter (closed_category from the API), a suspended category filter (suspended_category from the API),
 // a search box (home, name or reason) and pages of PAGE_SIZE rows, so long lists stay quick.
 //
+// DNACPR column: the date a DNACPR was recorded in PCS (dna_cpr), shown as "Yes · 12 Mar 2025", or "—" when none.
+//
 // Props:
 //   users     = the period's service users (straight from the API): [{ care_home_name, user_id, first_name, ..., file_status, closed_reason }]
 //   startDate = the period's first day, "2026-12-01" (the filter bar's From)
@@ -199,13 +201,15 @@ export default function ServiceUserTable({ users, startDate, endDate }) {
           <thead>
             {/* Group headings: the file's summary, then the person's current suspension */}
             <tr className="occ-table__groups">
-              <th colSpan={2} aria-hidden="true"></th>
+              <th colSpan={3} aria-hidden="true"></th>
               <th colSpan={5} className="occ-group">File</th>
               <th colSpan={4} className="occ-group occ-group--susp">Suspension (current)</th>
             </tr>
             <tr>
               <th className="occ-left">Name</th>
               <th>Home</th>
+              {/* dna_cpr: the date a DNACPR was recorded in PCS */}
+              <th>DNACPR</th>
               <th>Status</th>
               {/* move_in_date: the day they moved in, the date New admissions and the Admitted filter use */}
               <th>Moved in</th>
@@ -224,6 +228,12 @@ export default function ServiceUserTable({ users, startDate, endDate }) {
               <tr key={user.user_id}>
                 <td className="occ-name occ-left">{fullName(user)}</td>
                 <td>{user.care_home_name || "—"}</td>
+                <td>
+                  {/* a date = a DNACPR is recorded; none = nothing recorded in PCS (not a confirmed "No") */}
+                  {user.dna_cpr
+                    ? <span className="occ-tag occ-tag--closed" title={`DNACPR recorded ${niceDate(user.dna_cpr)}`}>Yes · {niceDate(user.dna_cpr)}</span>
+                    : "—"}
+                </td>
                 <td>
                   {/* file_status straight from the API: "open" or "closed" */}
                   <span className={`occ-tag occ-tag--${user.file_status === "open" ? "open" : "closed"}`}>
@@ -245,7 +255,7 @@ export default function ServiceUserTable({ users, startDate, endDate }) {
               </tr>
             ))}
             {shown.length === 0 && (
-              <tr><td colSpan={11} className="occ-none">No service users match.</td></tr>
+              <tr><td colSpan={12} className="occ-none">No service users match.</td></tr>
             )}
           </tbody>
         </table>

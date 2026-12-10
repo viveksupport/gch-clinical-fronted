@@ -5,15 +5,16 @@
 // Click a column heading to sort by it (first click: A–Z / lowest first, second: Z–A / highest first,
 // third: back to the API's order); empty values always go last.
 // Click a row's Injury to open AccidentDrawer: every detail of that accident in a panel on the right.
+// Export (right of the search box) saves the rows the filters, search and sort show, every page, as a .csv file for Excel.
 //
 // Props:
 //   accidents = the period's accidents (straight from the API's data)
 
 import { useCallback, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Search, Siren } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Download, Search, Siren } from "lucide-react";
 import Dropdown from "../other/Dropdown";
 import AccidentDrawer from "./AccidentDrawer";
-import { INJURY_ORDER, fullName, initials, niceDate, niceLabel, niceTime } from "./accidentFields";
+import { INJURY_ORDER, downloadCsv, fullName, initials, niceDate, niceLabel, niceTime, todayText } from "./accidentFields";
 import "../../css/FilterBar.css";   // the Dropdown's look (its rules also apply under .dd-host)
 
 const PAGE_SIZE = 50;
@@ -73,6 +74,33 @@ function SortHeader({ label, sortKey, sort, onSort, className }) {
     </th>
   );
 }
+
+// The export's columns, in order: [heading, (accident) => value]. Same values as the list, plus the full note.
+const label = (value) => (value ? niceLabel(value) : "");   // "dining_room" -> "Dining room", empty -> ""
+const EXPORT_COLUMNS = [
+  ["Resident", (a) => fullName(a)],
+  ["Home", (a) => a.care_home_name],
+  ["Nature", (a) => a.nature],
+  ["Fall type", (a) => label(a.fall_type)],
+  ["Location", (a) => label(a.accident_location)],
+  ["Injury", (a) => label(a.injury)],
+  ["Head strike", (a) => a.head_strike],
+  ["Emergency call", (a) => a.emergency_call],
+  ["Hospital", (a) => a.hospital_transfer],
+  ["Obs taken", (a) => a.obs_taken],
+  ["Pain", (a) => a.pain_reported],
+  ["PRN given", (a) => a.prn_given],
+  ["Mobility after", (a) => label(a.mobility_after)],
+  ["Nurse informed", (a) => a.nurse_informed],
+  ["GP informed", (a) => a.gp_informed],
+  ["Family informed", (a) => a.family_informed],
+  ["Logged date", (a) => (a.date_logged ? niceDate(a.date_logged) : "")],
+  ["Logged time", (a) => niceTime(a.date_logged)],
+  ["Fall time", (a) => a.fall_time],
+  ["Shift", (a) => label(a.shift_type)],
+  ["Logged by", (a) => a.worker_name],
+  ["Description", (a) => a.description],
+];
 
 // The text a row is searched by
 function searchText(row) {
@@ -161,7 +189,10 @@ export default function AccidentTable({ accidents }) {
   const currentPage = Math.min(page, pageCount - 1);   // the list got shorter: stay in range
   const shown = sorted.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
 
-  const closeDrawer = useCallback(() => setSelected(null), []);   // the same function every render (the panel's Esc listener uses it)
+  const closeDrawer = useCallback(() => setSelected(null), []);
+
+  // Saves what the list shows (filters, search and sort, every page) as accidents-YYYY-MM-DD.csv
+  const onExport = () => downloadCsv(`accidents-${todayText()}.csv`, EXPORT_COLUMNS, sorted.map((row) => row.accident));   // the same function every render (the panel's Esc listener uses it)
 
   // Changing a filter or the search goes back to page 1
   const resetPage = (setter) => (value) => { setter(value); setPage(0); };
@@ -183,10 +214,16 @@ export default function AccidentTable({ accidents }) {
           <h2>Accidents</h2>
           <p>{matching.length.toLocaleString()} {matching.length === 1 ? "accident" : "accidents"} in the period</p>
         </div>
-        <label className="occ-search">
-          <Search size={15} aria-hidden="true" />
-          <input type="search" value={search} onChange={onSearch} placeholder="Search resident, home, location, staff…" aria-label="Search accidents" />
-        </label>
+        <div className="ac-head-actions">
+          <label className="occ-search">
+            <Search size={15} aria-hidden="true" />
+            <input type="search" value={search} onChange={onSearch} placeholder="Search resident, home, location, staff…" aria-label="Search accidents" />
+          </label>
+          <button type="button" className="ac-export" onClick={onExport} disabled={matching.length === 0}
+            title="Download the accidents shown as a CSV file (opens in Excel)">
+            <Download size={14} strokeWidth={2.25} aria-hidden="true" />Export
+          </button>
+        </div>
       </div>
 
       <div className="occ-list__filters">

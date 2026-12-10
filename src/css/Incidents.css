@@ -1,0 +1,22 @@
+/* Incidents.css
+   The Incidents page's own look. The injury pill, yes / no cells, emergency call badge and the details panel
+   come from Accidents.css; the card, list and table from Occupancy.css, Wounds.css and Infections.css. */
+
+/* the list has 17 columns: let it scroll sideways */
+.ic-table { min-width: 1950px; }
+
+/* incident type: a small tag, coloured by how serious the type is (incidentFields.typeTone) */
+.ic-type {
+  display: inline-block;
+  padding: 2px 9px;
+  border: 1px solid color-mix(in oklab, var(--tone) 30%, var(--card));
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--tone);
+  background: color-mix(in oklab, var(--tone) 8%, var(--card));
+}
+.ic-type--bad  { --tone: var(--bad); }
+.ic-type--warn { --tone: var(--warn); }
+.ic-type--calm { --tone: var(--muted-foreground); }

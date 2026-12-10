@@ -26,6 +26,7 @@ export const NAV_GROUPS = [
       { key: "wound", path: "/wound-summary", label: "Wound Summary", icon: "wound" },
       { key: "infection", path: "/infection-register", label: "Infection Register", icon: "infection" },
       { key: "accident", path: "/accidents", label: "Accidents", icon: "accident" },
+      { key: "incident", path: "/incidents", label: "Incidents", icon: "incident" },
       { key: "dependency", path: "/dependency", label: "Dependency", icon: "dependency" },
     ],
   },

@@ -202,3 +202,63 @@
 @keyframes ac-fade  { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .ac-drawer, .ac-drawer__backdrop { animation: none; } }
 @media (max-width: 520px) { .acd-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---- Export (accident and incident lists) ---- */
+
+/* the search box and the Export button, side by side on the right of the list's title */
+.ac-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;           /* keep the button on the same line as the search box */
+  margin-left: auto;           /* stay on the right, even when the title wraps */
+  min-width: 0;
+  max-width: 100%;             /* never wider than the card: the search box shrinks instead */
+}
+/* a fixed width for the search box here: its usual min(320px, 100%) made it fill the row and push Export below */
+.ac-head-actions .occ-search {
+  flex: 0 1 300px;
+  width: 300px;
+  min-width: 140px;
+}
+
+/* Export: a pill the same height as the search box and the filter dropdowns */
+.ac-export {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+.ac-export svg { flex-shrink: 0; }
+.ac-export:hover:not(:disabled) {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: color-mix(in oklab, var(--primary) 6%, var(--card));
+}
+.ac-export:focus-visible {
+  outline: 0;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 18%, transparent);
+}
+.ac-export:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* narrow screens: the search box takes the row's width and Export sits next to it */
+@media (max-width: 640px) {
+  .ac-head-actions { width: 100%; }
+  .ac-head-actions .occ-search { flex: 1 1 auto; width: auto; }
+}
