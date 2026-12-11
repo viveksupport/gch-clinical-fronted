@@ -7,13 +7,13 @@
 //     The year is always the current financial year, so only the homes are in the cache key.
 
 import { useQuery } from "@tanstack/react-query";
-import { getYearKpis } from "../api/yearkpisapi";
+import { getServiceUserYear } from "../api/serviceusersapi";
 
 export function useYearKpis(homeIds) {
   const idsText = homeIds.join(",");   // text: the same homes always give the same cache key
   const query = useQuery({
     queryKey: ["yearKpis", idsText],
-    queryFn: () => getYearKpis(homeIds),
+    queryFn: () => getServiceUserYear(homeIds),
     enabled: Boolean(idsText),         // nothing is asked for until there are homes
   });
   return {

@@ -262,3 +262,209 @@
   .ac-head-actions { width: 100%; }
   .ac-head-actions .occ-search { flex: 1 1 auto; width: auto; }
 }
+
+/* ---------- KPI cards and breakdown panels (AccidentKpiCards.jsx, AccidentBreakdownPanels.jsx) ---------- */
+/* four cards in one row on a wide screen, two on a tablet (the .occ-kpis media queries take over on a phone) */
+.occ-kpis.ac-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .occ-kpis.ac-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* the three panels side by side, one under the other on narrower screens */
+.ac-bd-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.85rem;
+  align-items: stretch;
+}
+.ac-bd-row > .occ-card { margin: 0; }
+@media (max-width: 1200px) { .ac-bd-row { grid-template-columns: 1fr; } }
+
+/* each row's tone (its icon, tint and bar), the same colours as the injury pills */
+.ac-bd { --good: oklch(0.52 0.13 160); --warn: oklch(0.66 0.15 65); --bad: var(--destructive); --info: oklch(0.55 0.15 250); }
+.ac-tone--good { --tone: var(--good); }
+.ac-tone--warn { --tone: var(--warn); }
+.ac-tone--bad  { --tone: var(--bad); }
+.ac-tone--info { --tone: var(--info); }
+
+/* ---------- Weekly trend chart and shift heat map (AccidentWeeklyChart.jsx, AccidentShiftHeatmap.jsx) ---------- */
+/* side by side under the breakdown panels (the chart a little wider), one under the other on narrower screens */
+.ac-wk-row {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 0.85rem;
+  align-items: stretch;
+}
+.ac-wk-row > .occ-card { margin: 0; display: flex; flex-direction: column; }
+.ac-wk-row .occ-card-foot { margin-top: auto; }
+@media (max-width: 1200px) { .ac-wk-row { grid-template-columns: 1fr; } }
+
+/* the head: title on the left, the headline numbers on the right */
+.ac-panel__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.5rem 1rem; }
+.ac-panel__stats { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 0.72rem; color: var(--muted-foreground); }
+.ac-panel__stats b { margin-left: 3px; font-size: 0.86rem; font-weight: 700; color: var(--foreground); font-variant-numeric: tabular-nums; }
+.ac-panel__stats small { font-size: 0.68rem; }
+
+/* ---- weekly trend: scale | plot, week labels under the plot ---- */
+.ac-wk { --wk-bar: var(--primary); --wk-peak: var(--destructive); }
+.ac-wk__chart {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  grid-template-rows: 240px auto;
+  padding: 1.25rem 1.25rem 0.75rem 0.5rem;
+}
+.ac-wk__axis { position: relative; }
+.ac-wk__axis span {
+  position: absolute; right: 8px; transform: translateY(50%);
+  font-size: 0.64rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums;
+}
+.ac-wk__plot { position: relative; display: flex; align-items: flex-end; gap: 4px; border-bottom: 1px solid var(--border); }
+.ac-wk__grid { position: absolute; left: 0; right: 0; border-top: 1px dashed color-mix(in oklab, var(--foreground) 9%, transparent); }
+.ac-wk__avg {
+  position: absolute; left: 0; right: 0; z-index: 2; pointer-events: none;
+  border-top: 2px dashed color-mix(in oklab, var(--wk-peak) 55%, transparent);
+}
+.ac-wk__avg em {
+  position: absolute; right: 0; bottom: 3px; padding: 0 5px; border-radius: 4px;
+  font-size: 0.62rem; font-style: normal; font-weight: 700; color: var(--wk-peak); background: var(--card);
+}
+.ac-wk__col {
+  position: relative; flex: 1; min-width: 14px; height: 100%;
+  display: flex; align-items: flex-end; justify-content: center;
+  border-radius: 6px 6px 0 0; transition: background-color 0.15s;
+}
+.ac-wk__col.is-hover { background: color-mix(in oklab, var(--foreground) 4%, transparent); }
+.ac-wk__bar {
+  position: relative; width: min(70%, 34px); min-height: 2px; border-radius: 5px 5px 0 0;
+  background: var(--wk-bar); transition: height 0.5s ease, filter 0.15s;
+}
+.ac-wk__bar--partial { background: color-mix(in oklab, var(--wk-bar) 35%, var(--card)); }
+.ac-wk__bar--peak { background: var(--wk-peak); }
+.ac-wk__col.is-hover .ac-wk__bar { filter: brightness(1.1); }
+.ac-wk__bar em {
+  position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, -3px);
+  font-size: 0.62rem; font-style: normal; font-weight: 700; color: var(--foreground); font-variant-numeric: tabular-nums;
+}
+.ac-wk__labels { grid-column: 2; display: flex; gap: 4px; padding-top: 6px; }
+.ac-wk__labels span {
+  flex: 1; min-width: 14px; text-align: center; white-space: nowrap; overflow: visible;
+  font-size: 0.62rem; color: var(--muted-foreground);
+}
+.ac-wk__labels span.is-hover { color: var(--foreground); font-weight: 600; }
+.ac-wk__tip {
+  position: absolute; left: calc(50% + 14px); bottom: 40%; z-index: 5;
+  display: flex; flex-direction: column; gap: 2px; min-width: 150px; padding: 8px 10px;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--card);
+  box-shadow: 0 8px 24px -12px oklch(0.2 0.03 235 / 45%);
+  font-size: 0.72rem; white-space: nowrap; pointer-events: none;
+}
+.ac-wk__tip--left { left: auto; right: calc(50% + 14px); }
+.ac-wk__tip span { display: flex; }
+.ac-wk__tip em { margin-left: auto; padding-left: 12px; font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ac-wk__tip small { color: var(--muted-foreground); }
+@media (prefers-reduced-motion: reduce) { .ac-wk__bar { transition: none; } }
+
+/* ---- shift heat map: days down, shifts across, amber (few) to red (many) ---- */
+.ac-heat__wrap { overflow-x: auto; padding: 0.5rem 1rem 0.25rem; }
+.ac-heat__table { width: 100%; border-collapse: separate; border-spacing: 4px; font-size: 0.78rem; }
+.ac-heat__table th, .ac-heat__table td { padding: 0; text-align: center; white-space: nowrap; }
+.ac-heat__table thead th { padding: 4px 2px 6px; vertical-align: bottom; }
+.ac-heat__shift { display: block; font-size: 0.72rem; font-weight: 700; color: var(--foreground); }
+.ac-heat__table thead small { display: block; font-size: 0.6rem; font-weight: 500; color: var(--muted-foreground); }
+.ac-heat__day { width: 44px; text-align: left !important; font-size: 0.74rem; font-weight: 600; color: var(--muted-foreground); }
+thead .ac-heat__day { font-size: 0.66rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted-foreground); }
+.ac-heat__cell {
+  display: grid; place-items: center; height: 34px; border-radius: 6px;
+  font-weight: 700; font-variant-numeric: tabular-nums; transition: transform 0.12s;
+}
+.ac-heat__cell:hover { transform: scale(1.06); }
+.ac-heat__cell--0 { color: color-mix(in oklab, var(--muted-foreground) 60%, var(--card)); background: color-mix(in oklab, var(--secondary) 50%, var(--card)); }
+.ac-heat__cell--1 { background: #fff4e0; color: #8a5a00; }
+.ac-heat__cell--2 { background: #ffdca8; color: #7a4a00; }
+.ac-heat__cell--3 { background: #fdb36b; color: #5c2f00; }
+.ac-heat__cell--4 { background: #f2773f; color: #fff; }
+.ac-heat__cell--5 { background: #d43c2c; color: #fff; }
+.ac-heat__table tfoot th, .ac-heat__table tfoot td {
+  padding-top: 6px; border-top: 1px solid var(--border); font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.ac-heat__legend { display: inline-flex; align-items: center; gap: 3px; font-size: 0.64rem; }
+.ac-heat__legend i { width: 16px; height: 10px; border-radius: 3px; }
+@media (prefers-reduced-motion: reduce) { .ac-heat__cell { transition: none; } }
+
+/* ---------- Care home / location breakdowns (AccidentCrossTab) ---------- */
+.ac-xt-row {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 0.85rem;
+  align-items: stretch;
+}
+.ac-xt-row > .occ-card { margin: 0; display: flex; flex-direction: column; }
+.ac-xt-row .occ-card-foot { margin-top: auto; }
+@media (max-width: 1200px) { .ac-xt-row { grid-template-columns: 1fr; } }
+
+/* the head: title and subtitle on the left, then a tab bar along the head's bottom line,
+   the colour key at its right end */
+.ac-xt .ac-xt__head {
+  display: flex; flex-direction: column; align-items: stretch; gap: 0.85rem;
+  padding-bottom: 0; text-align: left;
+}
+.ac-xt__tools {   /* one line: the tabs scroll sideways if they ever run out of room, the key stays at the right */
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem;
+  margin: 0 -1.25rem; padding: 0 1.25rem;
+}
+
+/* the tabs: plain text; the picked one in the primary colour, with an underline (.ac-xt__ink) that glides to it.
+   Hovering a tab shows a faint underline of its own. */
+.ac-xt__tabs { position: relative; display: flex; gap: 1.25rem; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.ac-xt__tabs button {
+  position: relative; flex: none; margin-bottom: -1px; padding: 0.45rem 0 0.6rem;
+  border: 0; font: inherit; font-size: 0.76rem; font-weight: 600; color: var(--muted-foreground);
+  background: transparent; cursor: pointer; transition: color 0.2s;
+}
+.ac-xt__tabs button::after {   /* the hover underline */
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: 2px;
+  background: var(--border); transform: scaleX(0); transition: transform 0.2s ease;
+}
+.ac-xt__tabs button:hover { color: var(--foreground); }
+.ac-xt__tabs button:hover:not(.is-on)::after { transform: scaleX(1); }
+.ac-xt__tabs button.is-on { color: var(--primary); }
+.ac-xt__tabs button:focus-visible { outline: 2px solid var(--ring, var(--primary)); outline-offset: -2px; border-radius: 4px; }
+.ac-xt__ink {
+  position: absolute; left: 0; bottom: 0; z-index: 1; width: 0; height: 2px; border-radius: 2px 2px 0 0;
+  background: var(--primary); pointer-events: none;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* switching tab: the table fades up, and its cells pop in row by row (--i = the row, capped at 12) */
+.ac-xt__wrap { animation: ac-xt-in 0.28s ease-out backwards; }
+.ac-xt__table tbody td .ac-xt__cell { animation: ac-xt-pop 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i, 0) * 22ms); }
+@keyframes ac-xt-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes ac-xt-pop { from { opacity: 0; transform: scale(0.9); } }
+@media (prefers-reduced-motion: reduce) {
+  .ac-xt__tabs button, .ac-xt__tabs button::after, .ac-xt__ink { transition: none; }
+  .ac-xt__wrap, .ac-xt__table tbody td .ac-xt__cell { animation: none; }
+}
+
+/* the colour key: the five shading steps the cells use */
+.ac-xt__key { flex: none; display: inline-flex; align-items: center; gap: 3px; padding-bottom: 0.65rem; font-size: 0.66rem; color: var(--muted-foreground); }
+.ac-xt__key i { width: 14px; height: 10px; border-radius: 2px; }
+
+/* the table: scrolls inside the card, the heading row and the name column stay in view.
+   No left padding: the sticky name column sits right at the edge, so nothing can scroll past on its left. */
+.ac-xt__wrap { max-height: 460px; overflow: auto; padding: 0 1rem 0.5rem 0; }
+/* No border-spacing: the 4px gaps between cells are padding inside each cell instead, so the sticky heading row
+   and name column are solid and cover everything scrolling under them (spacing gaps are see-through). */
+.ac-xt__table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.76rem; }
+.ac-xt__table th, .ac-xt__table td { padding: 2px; text-align: center; white-space: nowrap; }
+.ac-xt__table thead th {
+  position: sticky; top: 0; z-index: 2; padding: 10px 6px 8px; background: var(--card);
+  border-bottom: 1px solid var(--border);   /* moves with the heading row when it sticks */
+  font-size: 0.64rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted-foreground);
+}
+.ac-xt__table tbody tr:first-child > * { padding-top: 6px; }   /* a little air under the heading line */
+.ac-xt__table thead th.ac-xt__muted { font-weight: 600; color: color-mix(in oklab, var(--muted-foreground) 70%, var(--card)); }
+.ac-xt__name {   /* width: 1% = only as wide as the longest name, so the cells get the rest of the width */
+  position: sticky; left: 0; z-index: 1; width: 1%; padding-left: 1rem !important; padding-right: 14px !important;
+  text-align: left !important; background: var(--card);
+  font-weight: 600; color: var(--foreground);
+}
+thead .ac-xt__name { z-index: 3; }
+.ac-xt__cell { height: 28px; min-width: 44px; }

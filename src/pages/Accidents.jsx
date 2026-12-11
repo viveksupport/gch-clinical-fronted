@@ -5,26 +5,58 @@
 //   1. State:  the filters (period and care homes).
 //   2. Homes:  the care homes from the master data API (useMasterData), already cut down to this user's homes.
 //   3. Data:   POST /clinical/accidents (useAccidents): the accidents logged in the period.
-//   4. Body:   AccidentTable (the list of accidents).
+//              POST /clinical/accident_kpi (useAccidentKpi): the KPI cards' and panels' numbers.
+//   4. Body:   AccidentKpiCards (four cards), then AccidentBreakdownPanels (injury outcome / fall classification /
+//              clinical & emergency response), then AccidentWeeklyChart and AccidentShiftHeatmap side by side
+//              (POST /clinical/accident_weekly, useAccidentWeekly), then the care home and location breakdowns
+//              (AccidentCrossTab, POST /clinical/accident_multidata, useAccidentMultidata), then AccidentTable.
 
 import { useState } from "react";
 import PageHeader from "../components/other/PageHeader";
 import FilterBar from "../components/other/FilterBar";
 import Loader from "../components/other/Loader";
 import AccidentTable from "../components/accidents/AccidentTable";
+import AccidentKpiCards from "../components/accidents/AccidentKpiCards";
+import AccidentBreakdownPanels from "../components/accidents/AccidentBreakdownPanels";
+import AccidentWeeklyChart from "../components/accidents/AccidentWeeklyChart";
+import AccidentShiftHeatmap from "../components/accidents/AccidentShiftHeatmap";
+import AccidentCrossTab from "../components/accidents/AccidentCrossTab";
+import { niceLabel } from "../components/accidents/accidentFields";
+import { niceDate } from "../components/wounds/woundFields";
 import { startingFilters } from "../utils/filterDates";
 import { useMasterData } from "../hooks/useMasterData";
 import { useAccidents } from "../hooks/useAccidents";
+import { useAccidentKpi } from "../hooks/useAccidentKpi";
+import { useAccidentWeekly } from "../hooks/useAccidentWeekly";
+import { useAccidentMultidata } from "../hooks/useAccidentMultidata";
+import { Building2, MapPin } from "lucide-react";
 import "../css/Occupancy.css";    // the shared cards, list and table look
 import "../css/Wounds.css";       // the shared list cells (resident, status...)
 import "../css/Infections.css";   // the sortable column headings (.in-sort)
 import "../css/Accidents.css";
 
-// Starts on the last 6 months and all care homes, like the other clinical pages.
-const DEFAULT_FILTERS = startingFilters("6");
+// Starts on the last 3 months and all care homes.
+const DEFAULT_FILTERS = startingFilters("3");
 
 // The "Date range" choices: last 1, 3 or 6 months, or a custom From / To range.
 const RANGE_CHOICES = ["1", "3", "6", "custom"];
+
+// The breakdowns' tabs: which accident_multidata list each one shows, and which field is its columns
+const homeName = (row) => row.home_name;
+const locationName = (row) => niceLabel(row.location);
+const homeViews = (data) => [
+  { key: "fall", label: "Fall type", rows: data?.homevsfall ?? [], rowKey: "home_id", rowName: homeName, column: "fall_type" },
+  { key: "location", label: "Location", rows: data?.homevslocation ?? [], rowKey: "home_id", rowName: homeName, column: "location" },
+  { key: "injury", label: "Injury", rows: data?.homevsinjury ?? [], rowKey: "home_id", rowName: homeName, column: "injury" },
+  { key: "head", label: "Head strike", rows: data?.homevsheadstrike ?? [], rowKey: "home_id", rowName: homeName, column: "head_strike" },
+  { key: "emergency", label: "Emergency", rows: data?.homevsemergency ?? [], rowKey: "home_id", rowName: homeName, column: "emergency_call" },
+  { key: "mobility", label: "Mobility", rows: data?.homevsmobility ?? [], rowKey: "home_id", rowName: homeName, column: "mobility_after" },
+  { key: "shift", label: "Shift", rows: data?.homevsshift ?? [], rowKey: "home_id", rowName: homeName, column: "shift_type" },
+];
+const locationViews = (data) => [
+  { key: "injury", label: "Injury", rows: data?.locationvsinjury ?? [], rowKey: "location", rowName: locationName, column: "injury" },
+  { key: "fall", label: "Fall type", rows: data?.locationvsfalltype ?? [], rowKey: "location", rowName: locationName, column: "fall_type" },
+];
 
 export default function Accidents() {
   // ---- 1. The filters ----
@@ -38,15 +70,49 @@ export default function Accidents() {
 
   // ---- 3. The data ----
   const accidents = useAccidents(filters.startDate, filters.endDate, homeIds);
+  const accidentKpi = useAccidentKpi(filters.startDate, filters.endDate, homeIds);
+  const weekly = useAccidentWeekly(filters.startDate, filters.endDate, homeIds);   // weekly trend + shift heat map
+  const multi = useAccidentMultidata(filters.startDate, filters.endDate, homeIds);  // care home / location breakdowns
+  const periodText = `${niceDate(filters.startDate)} – ${niceDate(filters.endDate)}`;
 
   // ---- 4. The page body ----
   let body;
   if (master.loading) body = <Loader text="Loading care homes…" />;
   else if (master.error) body = <p className="empty">Could not load care homes ({master.error}). Check the API is running.</p>;
   else if (master.homes.length === 0) body = <p className="empty">No care homes are linked to your account.</p>;
-  else if (accidents.loading) body = <Loader text="Loading accidents…" />;
-  else if (accidents.error) body = <p className="empty">Could not load accidents ({accidents.error}). Check the API is running.</p>;
-  else body = <AccidentTable accidents={accidents.data} />;
+  else body = (
+    <>
+      {/* the figures load on their own, so a slow list never holds up the cards (and the other way round) */}
+      {accidentKpi.loading ? <Loader text="Loading accident figures…" />
+        : accidentKpi.error ? <p className="empty">Could not load the accident figures ({accidentKpi.error}). Check the API is running.</p>
+        : <>
+            <AccidentKpiCards kpi={accidentKpi.kpi} />
+            <AccidentBreakdownPanels kpi={accidentKpi.kpi} periodText={periodText} />
+          </>}
+
+      {/* the weekly trend and the shift heat map: each card shows its own loading / error */}
+      <div className="ac-wk-row">
+        <AccidentWeeklyChart weeks={weekly.weeks} periodText={periodText} loading={weekly.loading} error={weekly.error} />
+        <AccidentShiftHeatmap heatmap={weekly.heatmap} periodText={periodText} loading={weekly.loading} error={weekly.error} />
+      </div>
+
+      {/* the care home and location breakdowns: each card shows its own loading / error */}
+      <div className="ac-xt-row">
+        <AccidentCrossTab title="Care home breakdown" icon={Building2} rowHeading="Care home"
+          subtitle={`Each home's accidents by fall type, location, injury and more · ${periodText}`}
+          views={homeViews(multi.multidata)} loading={multi.loading} error={multi.error}
+          foot="Homes with the most accidents first. Homes with no accidents in the period are not listed. Hover a cell for its share of the home's accidents." />
+        <AccidentCrossTab title="Location breakdown" icon={MapPin} rowHeading="Location"
+          subtitle={`Where accidents happened, by injury and fall type, all selected homes · ${periodText}`}
+          views={locationViews(multi.multidata)} loading={multi.loading} error={multi.error}
+          foot="Locations with the most accidents first. Location and injury are read from the carer's note." />
+      </div>
+
+      {accidents.loading ? <Loader text="Loading accidents…" />
+        : accidents.error ? <p className="empty">Could not load accidents ({accidents.error}). Check the API is running.</p>
+        : <AccidentTable accidents={accidents.data} />}
+    </>
+  );
 
   return (
     <main className="page">

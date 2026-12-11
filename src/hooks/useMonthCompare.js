@@ -7,13 +7,13 @@
 //     The months are always this month and last month, so only the homes are in the cache key.
 
 import { useQuery } from "@tanstack/react-query";
-import { getMonthCompare } from "../api/monthcompareapi";
+import { getServiceUserCompare } from "../api/serviceusersapi";
 
 export function useMonthCompare(homeIds) {
   const idsText = homeIds.join(",");   // text: the same homes always give the same cache key
   const query = useQuery({
     queryKey: ["monthCompare", idsText],
-    queryFn: () => getMonthCompare(homeIds),
+    queryFn: () => getServiceUserCompare(homeIds),
     enabled: Boolean(idsText),         // nothing is asked for until there are homes
   });
   return {

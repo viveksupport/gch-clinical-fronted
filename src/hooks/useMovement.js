@@ -8,13 +8,13 @@
 //     Each period / set of homes is cached on its own.
 
 import { useQuery } from "@tanstack/react-query";
-import { getMovement } from "../api/movementapi";
+import { getServiceUserMovement } from "../api/serviceusersapi";
 
 export function useMovement(startDate, endDate, homeIds) {
   const idsText = homeIds.join(",");   // text: the same homes always give the same cache key
   const query = useQuery({
     queryKey: ["movement", startDate, endDate, idsText],
-    queryFn: () => getMovement(startDate, endDate, homeIds),
+    queryFn: () => getServiceUserMovement(startDate, endDate, homeIds),
     enabled: Boolean(startDate && endDate && idsText),   // nothing is asked for until there are homes
   });
   return {

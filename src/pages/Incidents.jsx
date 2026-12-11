@@ -21,8 +21,8 @@ import "../css/Infections.css";   // the sortable column headings (.in-sort)
 import "../css/Accidents.css";   // the injury pill, yes / no cells and the details panel (shared with Accidents)
 import "../css/Incidents.css";
 
-// Starts on the last 6 months and all care homes, like the other clinical pages.
-const DEFAULT_FILTERS = startingFilters("6");
+// Starts on the last 3 months and all care homes.
+const DEFAULT_FILTERS = startingFilters("3");
 
 // The "Date range" choices: last 1, 3 or 6 months, or a custom From / To range.
 const RANGE_CHOICES = ["1", "3", "6", "custom"];

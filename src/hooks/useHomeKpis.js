@@ -8,13 +8,13 @@
 //     Each month / set of homes is cached on its own, so going back to a month seen before is instant.
 
 import { useQuery } from "@tanstack/react-query";
-import { getHomeKpis } from "../api/homekpisapi";
+import { getServiceUserMonth } from "../api/serviceusersapi";
 
 export function useHomeKpis(month, homeIds) {
   const idsText = homeIds.join(",");   // text: the same homes always give the same cache key
   const query = useQuery({
     queryKey: ["homeKpis", month, idsText],
-    queryFn: () => getHomeKpis(month, homeIds),
+    queryFn: () => getServiceUserMonth(month, homeIds),
     enabled: Boolean(month && idsText),   // nothing is asked for until there are homes
   });
   return {
