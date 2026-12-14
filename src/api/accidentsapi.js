@@ -67,3 +67,14 @@ export function getAccidentMultidata(startDate, endDate, homeIds) {
     home_unique_ids: homeIds,
   });
 }
+
+// POST /clinical/accident_repeat_fallers   the same body as /clinical/accidents   (backend: routers/accidents.py)
+//   returns: { status, message, count, data: [{ user_id, first_name, last_name, home_unique_id, care_home_name,
+//              accidents }] }   the top 10 residents with 2 or more accidents in the period, most first
+export function getAccidentRepeatFallers(startDate, endDate, homeIds) {
+  return postwithbody("/clinical/accident_repeat_fallers", {
+    start_date: startDate,
+    end_date: endDate,
+    home_unique_ids: homeIds,
+  });
+}

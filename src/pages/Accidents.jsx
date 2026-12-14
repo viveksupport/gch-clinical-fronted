@@ -9,7 +9,8 @@
 //   4. Body:   AccidentKpiCards (four cards), then AccidentBreakdownPanels (injury outcome / fall classification /
 //              clinical & emergency response), then AccidentWeeklyChart and AccidentShiftHeatmap side by side
 //              (POST /clinical/accident_weekly, useAccidentWeekly), then the care home and location breakdowns
-//              (AccidentCrossTab, POST /clinical/accident_multidata, useAccidentMultidata), then AccidentTable.
+//              (AccidentCrossTab, POST /clinical/accident_multidata, useAccidentMultidata), then the top 10 repeat
+//              fallers (AccidentRepeatFallers, POST /clinical/accident_repeat_fallers), then AccidentTable.
 
 import { useState } from "react";
 import PageHeader from "../components/other/PageHeader";
@@ -21,6 +22,7 @@ import AccidentBreakdownPanels from "../components/accidents/AccidentBreakdownPa
 import AccidentWeeklyChart from "../components/accidents/AccidentWeeklyChart";
 import AccidentShiftHeatmap from "../components/accidents/AccidentShiftHeatmap";
 import AccidentCrossTab from "../components/accidents/AccidentCrossTab";
+import AccidentRepeatFallers from "../components/accidents/AccidentRepeatFallers";
 import { niceLabel } from "../components/accidents/accidentFields";
 import { niceDate } from "../components/wounds/woundFields";
 import { startingFilters } from "../utils/filterDates";
@@ -29,6 +31,7 @@ import { useAccidents } from "../hooks/useAccidents";
 import { useAccidentKpi } from "../hooks/useAccidentKpi";
 import { useAccidentWeekly } from "../hooks/useAccidentWeekly";
 import { useAccidentMultidata } from "../hooks/useAccidentMultidata";
+import { useAccidentRepeatFallers } from "../hooks/useAccidentRepeatFallers";
 import { Building2, MapPin } from "lucide-react";
 import "../css/Occupancy.css";    // the shared cards, list and table look
 import "../css/Wounds.css";       // the shared list cells (resident, status...)
@@ -73,6 +76,7 @@ export default function Accidents() {
   const accidentKpi = useAccidentKpi(filters.startDate, filters.endDate, homeIds);
   const weekly = useAccidentWeekly(filters.startDate, filters.endDate, homeIds);   // weekly trend + shift heat map
   const multi = useAccidentMultidata(filters.startDate, filters.endDate, homeIds);  // care home / location breakdowns
+  const repeat = useAccidentRepeatFallers(filters.startDate, filters.endDate, homeIds);   // top 10 repeat fallers
   const periodText = `${niceDate(filters.startDate)} – ${niceDate(filters.endDate)}`;
 
   // ---- 4. The page body ----
@@ -107,6 +111,9 @@ export default function Accidents() {
           views={locationViews(multi.multidata)} loading={multi.loading} error={multi.error}
           foot="Locations with the most accidents first. Location and injury are read from the carer's note." />
       </div>
+
+      <AccidentRepeatFallers residents={repeat.residents} totalRepeat={accidentKpi.kpi?.repeat_fallers ?? null}
+        periodText={periodText} loading={repeat.loading} error={repeat.error} />
 
       {accidents.loading ? <Loader text="Loading accidents…" />
         : accidents.error ? <p className="empty">Could not load accidents ({accidents.error}). Check the API is running.</p>
