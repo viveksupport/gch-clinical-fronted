@@ -10,8 +10,11 @@
 //                  max_count, unknown_shift }, or null while loading
 //   periodText = "01 Jun 2026 – 07 Dec 2026", shown under the title
 //   loading, error = from useAccidentWeekly
+// Export saves the grid (one row per day, one column per shift, plus totals) as a .csv file.
 
 import { Flame } from "lucide-react";
+import AccidentExportButton from "./AccidentExportButton";
+import { downloadCsv, todayText } from "./accidentFields";
 
 const STEPS = 5;   // the shading steps (Accidents.css .ac-heat__cell--1 … --5)
 
@@ -38,6 +41,14 @@ export default function AccidentShiftHeatmap({ heatmap, periodText, loading, err
   // the busiest single slot (first one wins a tie)
   let peak = null;
   days.forEach((d) => shifts.forEach((s) => { if (!peak || d[s] > peak.count) peak = { day: d.day_label, shift: s, count: d[s] }; }));
+
+  // Saves the grid as shift-heatmap-YYYY-MM-DD.csv: a row per day, a column per shift, then a Total row
+  const canExport = !loading && !error && total > 0;
+  const onExport = () => downloadCsv(`shift-heatmap-${todayText()}.csv`, [
+    ["Day", (d) => d.day_label],
+    ...shifts.map((s) => [`${SHIFT_INFO[s]?.name ?? s} (${SHIFT_INFO[s]?.hours ?? ""})`, (d) => d[s]]),
+    ["Total", (d) => d.total],
+  ], [...days, { day_label: "Total", ...shiftTotals, total }]);
 
   let content;
   if (loading) content = <p className="occ-none">Loading shift heat map…</p>;
@@ -89,14 +100,18 @@ export default function AccidentShiftHeatmap({ heatmap, periodText, loading, err
           <h2 className="occ-title"><Flame size={16} aria-hidden="true" /> Shift risk heat map</h2>
           <p>Accidents by day of the week and shift, all selected homes · {periodText}</p>
         </div>
-        {!loading && !error && total > 0 && (
-          <div className="ac-panel__stats">
-            {peak && <span>Busiest <b>{peak.day} {SHIFT_INFO[peak.shift]?.name ?? peak.shift}</b> <small>{peak.count} accidents</small></span>}
-            <span className="ac-heat__legend" aria-hidden="true">
-              Fewer {Array.from({ length: STEPS }, (_, index) => <i key={index} className={`ac-heat__cell--${index + 1}`} />)} More
-            </span>
-          </div>
-        )}
+        <div className="ac-panel__side">
+          {canExport && (
+            <div className="ac-panel__stats">
+              {peak && <span>Busiest <b>{peak.day} {SHIFT_INFO[peak.shift]?.name ?? peak.shift}</b> <small>{peak.count} accidents</small></span>}
+              <span className="ac-heat__legend" aria-hidden="true">
+                Fewer {Array.from({ length: STEPS }, (_, index) => <i key={index} className={`ac-heat__cell--${index + 1}`} />)} More
+              </span>
+            </div>
+          )}
+          <AccidentExportButton onExport={onExport} disabled={!canExport}
+            title="Download the shift heat map as a CSV file (opens in Excel)" />
+        </div>
       </div>
       {content}
       <div className="occ-card-foot">

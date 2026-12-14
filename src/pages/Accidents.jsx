@@ -11,8 +11,11 @@
 //              (POST /clinical/accident_weekly, useAccidentWeekly), then the care home and location breakdowns
 //              (AccidentCrossTab, POST /clinical/accident_multidata, useAccidentMultidata), then the top 10 repeat
 //              fallers (AccidentRepeatFallers, POST /clinical/accident_repeat_fallers), then AccidentTable.
+//   Every card except the KPI cards and panels has an Export button that downloads its data as a .csv file.
+//   Cross filter: clicking a name in Repeat fallers puts it in the accident list's search box and scrolls to the list;
+//   clicking it again, clearing or changing the search, or Reset shows everyone again.
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import PageHeader from "../components/other/PageHeader";
 import FilterBar from "../components/other/FilterBar";
 import Loader from "../components/other/Loader";
@@ -23,7 +26,7 @@ import AccidentWeeklyChart from "../components/accidents/AccidentWeeklyChart";
 import AccidentShiftHeatmap from "../components/accidents/AccidentShiftHeatmap";
 import AccidentCrossTab from "../components/accidents/AccidentCrossTab";
 import AccidentRepeatFallers from "../components/accidents/AccidentRepeatFallers";
-import { niceLabel } from "../components/accidents/accidentFields";
+import { fullName, niceLabel } from "../components/accidents/accidentFields";
 import { niceDate } from "../components/wounds/woundFields";
 import { startingFilters } from "../utils/filterDates";
 import { useMasterData } from "../hooks/useMasterData";
@@ -65,7 +68,17 @@ export default function Accidents() {
   // ---- 1. The filters ----
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const updateFilters = (changes) => setFilters((old) => ({ ...old, ...changes }));
-  const resetFilters = () => setFilters(DEFAULT_FILTERS);
+  const resetFilters = () => { setFilters(DEFAULT_FILTERS); setResident(null); };
+
+  // The resident picked in Repeat fallers: { user_id, name, at } puts their name in the accident list's search (null = none).
+  // `at` makes every click a new object, so clicking the same name after editing the search puts it back.
+  const [resident, setResident] = useState(null);
+  const listRef = useRef(null);   // the accident list, scrolled into view when a resident is picked
+  const pickResident = (picked) => {
+    if (resident?.user_id === picked.user_id) { setResident(null); return; }   // the same name again: show everyone
+    setResident({ user_id: picked.user_id, name: fullName(picked), at: Date.now() });
+    listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   // ---- 2. The care homes: the picked ones, or all of them ----
   const master = useMasterData();   // { homes, loading, error }
@@ -104,20 +117,23 @@ export default function Accidents() {
       <div className="ac-xt-row">
         <AccidentCrossTab title="Care home breakdown" icon={Building2} rowHeading="Care home"
           subtitle={`Each home's accidents by fall type, location, injury and more · ${periodText}`}
-          views={homeViews(multi.multidata)} loading={multi.loading} error={multi.error}
+          views={homeViews(multi.multidata)} loading={multi.loading} error={multi.error} exportName="care-home-breakdown"
           foot="Homes with the most accidents first. Homes with no accidents in the period are not listed. Hover a cell for its share of the home's accidents." />
         <AccidentCrossTab title="Location breakdown" icon={MapPin} rowHeading="Location"
           subtitle={`Where accidents happened, by injury and fall type, all selected homes · ${periodText}`}
-          views={locationViews(multi.multidata)} loading={multi.loading} error={multi.error}
+          views={locationViews(multi.multidata)} loading={multi.loading} error={multi.error} exportName="location-breakdown"
           foot="Locations with the most accidents first. Location and injury are read from the carer's note." />
       </div>
 
       <AccidentRepeatFallers residents={repeat.residents} totalRepeat={accidentKpi.kpi?.repeat_fallers ?? null}
-        periodText={periodText} loading={repeat.loading} error={repeat.error} />
+        periodText={periodText} loading={repeat.loading} error={repeat.error}
+        selectedId={resident?.user_id ?? null} onSelect={pickResident} />
 
-      {accidents.loading ? <Loader text="Loading accidents…" />
-        : accidents.error ? <p className="empty">Could not load accidents ({accidents.error}). Check the API is running.</p>
-        : <AccidentTable accidents={accidents.data} />}
+      <div ref={listRef} className="ac-list-anchor">
+        {accidents.loading ? <Loader text="Loading accidents…" />
+          : accidents.error ? <p className="empty">Could not load accidents ({accidents.error}). Check the API is running.</p>
+          : <AccidentTable accidents={accidents.data} resident={resident} onClearResident={() => setResident(null)} />}
+      </div>
     </>
   );
 

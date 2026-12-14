@@ -11,9 +11,13 @@
 //   views = [{ key, label, rows, rowKey: "home_id", rowName: (row) => text, column: "fall_type" }]   one per tab
 //   loading, error          from useAccidentMultidata
 //   foot                    the note under the table
+//   exportName              the export file name's start, e.g. "care-home-breakdown"
+// Export saves the open tab's table (rows, a column per value, and a Total column) as a .csv file,
+// e.g. care-home-breakdown-injury-YYYY-MM-DD.csv.
 
 import { useLayoutEffect, useRef, useState } from "react";
-import { INJURY_ORDER, niceLabel } from "./accidentFields";
+import AccidentExportButton from "./AccidentExportButton";
+import { INJURY_ORDER, downloadCsv, niceLabel, todayText } from "./accidentFields";
 
 const STEPS = 5;   // Accidents.css .ac-heat__cell--1 … --5
 
@@ -71,7 +75,7 @@ function buildGrid(view) {
   return { columns, lines: sorted };
 }
 
-export default function AccidentCrossTab({ title, subtitle, icon: Icon, rowHeading, views, loading, error, foot }) {
+export default function AccidentCrossTab({ title, subtitle, icon: Icon, rowHeading, views, loading, error, foot, exportName }) {
   const [viewKey, setViewKey] = useState(views[0].key);
   const view = views.find((v) => v.key === viewKey) ?? views[0];
   const grid = buildGrid(view);
@@ -100,6 +104,14 @@ export default function AccidentCrossTab({ title, subtitle, icon: Icon, rowHeadi
   const total = grid.lines.reduce((sum, line) => sum + line.total, 0);
 
   const max = Math.max(0, ...grid.lines.flatMap((line) => Object.values(line.cells)));   // the busiest cell
+
+  // Saves the open tab as it shows: the row names, a column per value, then each row's total
+  const canExport = !loading && !error && total > 0;
+  const onExport = () => downloadCsv(`${exportName ?? "breakdown"}-${view.key}-${todayText()}.csv`, [
+    [rowHeading, (line) => line.name],
+    ...grid.columns.map((value) => [columnLabel(view.column, value), (line) => line.cells[value] ?? 0]),
+    ["Total", (line) => line.total],
+  ], grid.lines);
 
   let content;
   if (loading) content = <p className="occ-none">Loading {title.toLowerCase()}…</p>;
@@ -143,9 +155,13 @@ export default function AccidentCrossTab({ title, subtitle, icon: Icon, rowHeadi
   return (
     <section className="occ-card occ-list ac-xt" aria-label={title}>
       <div className="occ-list__head ac-xt__head">
-        <div>
-          <h2 className="occ-title">{Icon && <Icon size={16} aria-hidden="true" />} {title}</h2>
-          <p>{subtitle}</p>
+        <div className="ac-xt__top">
+          <div>
+            <h2 className="occ-title">{Icon && <Icon size={16} aria-hidden="true" />} {title}</h2>
+            <p>{subtitle}</p>
+          </div>
+          <AccidentExportButton onExport={onExport} disabled={!canExport}
+            title={`Download the ${view.label.toLowerCase()} table as a CSV file (opens in Excel)`} />
         </div>
         <div className="ac-xt__tools">
           <div className="ac-xt__tabs" role="group" aria-label={`${title}: show`} ref={tabsRef}>

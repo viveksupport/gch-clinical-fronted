@@ -2,8 +2,16 @@
    The Accidents page's own look. Everything else comes from the shared classes in
    Occupancy.css (card, list, table), Wounds.css (resident, status pill, muted) and Infections.css (sort headings). */
 
-/* the list has 19 columns: let it scroll sideways */
-.ac-table { min-width: 2100px; }
+/* the list has 20 columns: let it scroll sideways */
+.ac-table { min-width: 2280px; }
+
+/* behaviour: small tags (the same look as the details panel's .acd-tags), wrapping onto two lines at most */
+.ac-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; max-width: 220px; }
+.ac-tags span {
+  padding: 1px 7px; border-radius: 4px; font-size: 0.68rem; font-weight: 600; white-space: nowrap;
+  color: var(--primary); background: color-mix(in oklab, var(--primary) 8%, var(--card));
+  border: 1px solid color-mix(in oklab, var(--primary) 20%, var(--card));
+}
 
 /* injury: the .wd-status pill, coloured by how bad it is */
 .ac-injury--major   { --tone: var(--bad); }
@@ -257,6 +265,21 @@
   cursor: not-allowed;
 }
 
+/* the smaller Export button in the cards' heads (weekly trend, heat map, repeat fallers, breakdowns) */
+.ac-export--sm { height: 28px; padding: 0 11px; font-size: 0.72rem; gap: 5px; }
+
+/* the cards with stats and an Export button (weekly trend, heat map, repeat fallers):
+     row 1: the title and subtitle on the left, the Export button on the right, level with the title
+     row 2: the headline numbers, lined up with the title on the left
+   .ac-panel__side only groups the two in the JSX: display: contents lets each sit in its own place. */
+.ac-panel__head:has(> .ac-panel__side) > div:first-child { flex: 1 1 0; min-width: 0; }
+.ac-panel__side { display: contents; }
+.ac-panel__side > .ac-export { order: 1; flex: none; }
+.ac-panel__side > .ac-panel__stats { order: 2; flex: 1 1 100%; justify-content: flex-start; }
+
+/* the breakdown cards: title on the left, Export button on the right, above the tabs */
+.ac-xt__top { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+
 /* narrow screens: the search box takes the row's width and Export sits next to it */
 @media (max-width: 640px) {
   .ac-head-actions { width: 100%; }
@@ -492,6 +515,16 @@ thead .ac-xt__name { z-index: 3; }
 .ac-rf__row:nth-child(-n+3) .ac-rf__avatar { color: #fff; background: #f2773f; }
 .ac-rf__row:first-child .ac-rf__avatar { background: #d43c2c; }
 .ac-rf__who { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+/* the name is a button (cross filters the accident list): no button look, the name underlines on hover */
+button.ac-rf__who {
+  align-items: flex-start; max-width: 100%; padding: 2px 4px; margin: -2px -4px; border: 0; border-radius: 6px;
+  font: inherit; text-align: left; background: transparent; cursor: pointer;
+}
+button.ac-rf__who:hover b { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
+button.ac-rf__who:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+/* the picked resident: a tinted row with a bar on the left, their name in the primary colour */
+.ac-rf__row.is-selected { background: color-mix(in oklab, var(--primary) 8%, var(--card)); box-shadow: inset 3px 0 0 var(--primary); }
+.ac-rf__row.is-selected .ac-rf__who b { color: var(--primary); }
 .ac-rf__who b, .ac-rf__who small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ac-rf__who b { font-size: 0.82rem; font-weight: 600; color: var(--foreground); }
 .ac-rf__who small { font-size: 0.7rem; color: var(--muted-foreground); }
@@ -511,3 +544,5 @@ thead .ac-xt__name { z-index: 3; }
 @keyframes ac-rf-grow { from { transform: scaleX(0); } }
 @media (prefers-reduced-motion: reduce) { .ac-rf__row, .ac-rf__bar i { animation: none; } }
 
+/* ---------- Cross filter: the accident list, scrolled to when a resident is picked in Repeat fallers ---------- */
+.ac-list-anchor { scroll-margin-top: 16px; }

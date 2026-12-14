@@ -10,9 +10,12 @@
 //   weeks      = [{ week_start, week_end, week_label, is_partial, accidents }], oldest first
 //   periodText = "01 Jun 2026 – 07 Dec 2026", shown under the title
 //   loading, error = from useAccidentWeekly
+// Export saves every week (start, end, part week, accidents, vs average) as a .csv file.
 
 import { useState } from "react";
 import { TrendingUp } from "lucide-react";
+import AccidentExportButton from "./AccidentExportButton";
+import { downloadCsv, todayText } from "./accidentFields";
 
 // A round top for the scale: 7 → 10, 23 → 25, 91 → 100, 255 → 400
 function niceMax(value) {
@@ -39,6 +42,17 @@ export default function AccidentWeeklyChart({ weeks, periodText, loading, error 
   const ticks = [top, (top * 3) / 4, top / 2, top / 4, 0];
   const percent = (value) => `${(value / top) * 100}%`;
   const showEvery = weeks.length > 18 ? 2 : 1;      // long periods: label every other week so labels never collide
+
+  // Saves the weeks as weekly-accidents-YYYY-MM-DD.csv; "vs average" is blank for part weeks (the average leaves them out)
+  const canExport = !loading && !error && weeks.length > 0;
+  const onExport = () => downloadCsv(`weekly-accidents-${todayText()}.csv`, [
+    ["Week starting", (w) => w.week_start],
+    ["Week ending", (w) => w.week_end],
+    ["Week", (w) => w.week_label],
+    ["Part week", (w) => w.is_partial],
+    ["Accidents", (w) => w.accidents],
+    ["vs weekly average", (w) => (w.is_partial || !average ? "" : (w.accidents - average).toFixed(1))],
+  ], weeks);
 
   let content;
   if (loading) content = <p className="occ-none">Loading weekly trend…</p>;
@@ -96,13 +110,17 @@ export default function AccidentWeeklyChart({ weeks, periodText, loading, error 
           <h2 className="occ-title"><TrendingUp size={16} aria-hidden="true" /> Weekly accident trend</h2>
           <p>Accidents each week (Monday – Sunday), all selected homes · {periodText}</p>
         </div>
-        {!loading && !error && weeks.length > 0 && (
-          <div className="ac-panel__stats">
-            <span>Total <b>{total.toLocaleString()}</b></span>
-            <span>Weekly avg <b>{average.toFixed(1)}</b></span>
-            {peak && <span>Peak <b>{peak.accidents.toLocaleString()}</b> <small>w/c {peak.week_label}</small></span>}
-          </div>
-        )}
+        <div className="ac-panel__side">
+          {canExport && (
+            <div className="ac-panel__stats">
+              <span>Total <b>{total.toLocaleString()}</b></span>
+              <span>Weekly avg <b>{average.toFixed(1)}</b></span>
+              {peak && <span>Peak <b>{peak.accidents.toLocaleString()}</b> <small>w/c {peak.week_label}</small></span>}
+            </div>
+          )}
+          <AccidentExportButton onExport={onExport} disabled={!canExport}
+            title="Download the weekly trend as a CSV file (opens in Excel)" />
+        </div>
       </div>
       {content}
       <div className="occ-card-foot">

@@ -1,7 +1,9 @@
 // AccidentTable.jsx
 // The list of accidents on the Accidents page: every accident logged in the period.
 // Same look as the infection list (the .occ- / .wd- classes in Occupancy.css and Wounds.css) and the same kind of filters:
-// Injury, Fall type, Location and Shift, each with how many rows it would show, a search box and pages of PAGE_SIZE rows.
+// Injury, Fall type, Location, Behaviour and Shift, each with how many rows it would show, a search box and pages of PAGE_SIZE rows.
+// Behaviour is a list per accident (behaviour_type, e.g. ["confused", "agitated"]): it shows as small tags, and its
+// filter keeps the accidents that include the picked behaviour (or "None recorded" for an empty list).
 // Click a column heading to sort by it (first click: A–Z / lowest first, second: Z–A / highest first,
 // third: back to the API's order); empty values always go last.
 // Click a row's Injury to open AccidentDrawer: every detail of that accident in a panel on the right.
@@ -9,6 +11,9 @@
 //
 // Props:
 //   accidents = the period's accidents (straight from the API's data)
+//   resident  = { user_id, name, at } picked in Repeat fallers, or null. Each new pick puts the name in the search box
+//               (so the list shows that resident's accidents); null empties the box. Typing something else in the box
+//               calls onClearResident, so Repeat fallers stops highlighting the name.
 
 import { useCallback, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Download, Search, Siren } from "lucide-react";
@@ -27,6 +32,7 @@ const SORT_VALUES = {
   resident: (a) => fullName(a).toLowerCase(),
   nature: (a) => lower(a.nature),
   fall_type: (a) => lower(a.fall_type),
+  behaviour: (a) => (a.behaviour_type?.length ? behaviourText(a.behaviour_type).toLowerCase() : null),
   location: (a) => lower(a.accident_location),
   injury: (a) => (a.injury ? INJURY_ORDER.indexOf(a.injury) : null),   // worst first when ascending
   head_strike: (a) => yesNo(a.head_strike),
@@ -85,6 +91,7 @@ const EXPORT_COLUMNS = [
   ["Location", (a) => label(a.accident_location)],
   ["Injury", (a) => label(a.injury)],
   ["Head strike", (a) => a.head_strike],
+  ["Behaviour", (a) => behaviourText(a.behaviour_type)],
   ["Emergency call", (a) => a.emergency_call],
   ["Hospital", (a) => a.hospital_transfer],
   ["Obs taken", (a) => a.obs_taken],
@@ -102,10 +109,36 @@ const EXPORT_COLUMNS = [
   ["Description", (a) => a.description],
 ];
 
+// The behaviours as one text: ["confused", "agitated"] -> "Confused, Agitated"; [] / null -> ""
+function behaviourText(list) {
+  return (list ?? []).map((value) => niceLabel(value)).join(", ");
+}
+
 // The text a row is searched by
 function searchText(row) {
-  return [row.care_home_name, fullName(row), row.nature, row.accident_location, row.worker_name, row.description]
+  return [row.care_home_name, fullName(row), row.nature, row.accident_location, behaviourText(row.behaviour_type),
+    row.worker_name, row.description]
     .filter(Boolean).join(" ").toLowerCase();
+}
+
+// The Behaviour filter's choices: "All", every behaviour in the data (most common first), then "None recorded".
+// An accident with two behaviours counts in both.
+function behaviourChoices(rows) {
+  const counts = {};
+  rows.forEach(({ accident }) => {
+    const list = accident.behaviour_type?.length ? accident.behaviour_type : ["none"];
+    list.forEach((value) => { counts[value] = (counts[value] ?? 0) + 1; });
+  });
+  const values = Object.keys(counts).filter((v) => v !== "none")
+    .sort((a, b) => counts[b] - counts[a] || a.localeCompare(b));
+  if (counts.none) values.push("none");
+  return withCount([["all", "All"], ...values.map((v) => [v, v === "none" ? "None recorded" : niceLabel(v)])], counts);
+}
+
+// Small tags for the behaviours, — when none
+function Behaviours({ list }) {
+  if (!list?.length) return <span className="wd-muted">—</span>;
+  return <span className="ac-tags">{list.map((value) => <span key={value}>{niceLabel(value)}</span>)}</span>;
 }
 
 // "Major (3)"; "All" keeps no count
@@ -158,15 +191,29 @@ function EmergencyCall({ value }) {
   );
 }
 
-export default function AccidentTable({ accidents }) {
+export default function AccidentTable({ accidents, resident, onClearResident }) {
   const [injury, setInjury] = useState("all");
   const [fallType, setFallType] = useState("all");
   const [location, setLocation] = useState("all");
   const [shift, setShift] = useState("all");
+  const [behaviour, setBehaviour] = useState("all");
   const [sort, setSort] = useState({ key: null, dir: "asc" });   // the column the list is sorted by
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState(null);   // the accident shown in the side panel (null = closed)
+
+  // A new pick in Repeat fallers: put the name in the search box and go to page 1. When the pick is cleared
+  // (same name clicked again, or Reset), empty the box, but only if it still holds that name: when the pick was
+  // cleared because the user typed something else, what they typed stays.
+  // This sets state while rendering when the prop changes (React's "adjust state when a prop changes" pattern),
+  // so there is no extra render with the old search, as there would be with useEffect.
+  const [lastPick, setLastPick] = useState(resident);
+  if (resident !== lastPick) {
+    setLastPick(resident);
+    if (resident) setSearch(resident.name);
+    else if (lastPick && search === lastPick.name) setSearch("");
+    setPage(0);
+  }
 
   const rows = useMemo(() => accidents.map((accident) => ({ accident, text: searchText(accident) })), [accidents]);
 
@@ -174,12 +221,21 @@ export default function AccidentTable({ accidents }) {
   const fallTypeOptions = useMemo(() => choicesFor(rows, "fall_type"), [rows]);
   const locationOptions = useMemo(() => choicesFor(rows, "accident_location"), [rows]);
   const shiftOptions = useMemo(() => choicesFor(rows, "shift_type", ["morning", "afternoon", "evening", "night"]), [rows]);
+  const behaviourOptions = useMemo(() => behaviourChoices(rows), [rows]);
 
   // One filter: keep the rows whose field matches the picked value ("all" keeps every row)
   const keep = (list, field, value) =>
     value === "all" ? list : list.filter(({ accident }) => (accident[field] || "not_recorded") === value);
 
-  const filtered = keep(keep(keep(keep(rows, "injury", injury), "fall_type", fallType), "accident_location", location), "shift_type", shift);
+  // Behaviour: keep the accidents whose list includes the picked behaviour ("none" = the ones with an empty list)
+  const keepBehaviour = (list) => {
+    if (behaviour === "all") return list;
+    if (behaviour === "none") return list.filter(({ accident }) => !accident.behaviour_type?.length);
+    return list.filter(({ accident }) => accident.behaviour_type?.includes(behaviour));
+  };
+
+  const filtered = keepBehaviour(
+    keep(keep(keep(keep(rows, "injury", injury), "fall_type", fallType), "accident_location", location), "shift_type", shift));
   const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const matching = words.length ? filtered.filter((row) => words.every((word) => row.text.includes(word))) : filtered;
 
@@ -196,7 +252,11 @@ export default function AccidentTable({ accidents }) {
 
   // Changing a filter or the search goes back to page 1
   const resetPage = (setter) => (value) => { setter(value); setPage(0); };
-  const onSearch = (event) => { setSearch(event.target.value); setPage(0); };
+  const onSearch = (event) => {
+    setSearch(event.target.value);
+    setPage(0);
+    if (resident && event.target.value !== resident.name) onClearResident?.();   // typed over the picked name
+  };
   // Same column: ascending → descending → not sorted; a new column starts ascending
   const onSort = (key) => {
     setSort((old) => {
@@ -242,6 +302,11 @@ export default function AccidentTable({ accidents }) {
           <Dropdown className="pill" label="Location" value={location} active={location !== "all"}
             options={locationOptions} onChange={resetPage(setLocation)} />
         </div>
+        <div className="occ-filter occ-filter--wide dd-host">
+          <span className="occ-filter__label">Behaviour</span>
+          <Dropdown className="pill" label="Behaviour" value={behaviour} active={behaviour !== "all"}
+            options={behaviourOptions} onChange={resetPage(setBehaviour)} />
+        </div>
         <div className="occ-filter dd-host">
           <span className="occ-filter__label">Shift</span>
           <Dropdown className="pill" label="Shift" value={shift} active={shift !== "all"}
@@ -255,7 +320,7 @@ export default function AccidentTable({ accidents }) {
             {/* Group headings over the columns: the accident, the response, who was told, then when */}
             <tr className="wd-groups">
               <th aria-hidden="true"></th>
-              <th colSpan={5} className="wd-group">Accident</th>
+              <th colSpan={6} className="wd-group">Accident</th>
               <th colSpan={6} className="wd-group wd-group--next">Response</th>
               <th colSpan={3} className="wd-group wd-group--next">Informed</th>
               <th colSpan={4} className="wd-group wd-group--next">Timeline</th>
@@ -267,6 +332,7 @@ export default function AccidentTable({ accidents }) {
               <SortHeader label="Location" sortKey="location" sort={sort} onSort={onSort} />
               <SortHeader label="Injury" sortKey="injury" sort={sort} onSort={onSort} />
               <SortHeader label="Head strike" sortKey="head_strike" sort={sort} onSort={onSort} />
+              <SortHeader label="Behaviour" sortKey="behaviour" sort={sort} onSort={onSort} className="occ-left" />
               <SortHeader label="Emergency call" sortKey="emergency_call" sort={sort} onSort={onSort} className="wd-next" />
               <SortHeader label="Hospital" sortKey="hospital" sort={sort} onSort={onSort} />
               <SortHeader label="Obs taken" sortKey="obs" sort={sort} onSort={onSort} />
@@ -303,6 +369,7 @@ export default function AccidentTable({ accidents }) {
                 <td>{niceLabel(accident.accident_location)}</td>
                 <td><Injury value={accident.injury} onOpen={() => setSelected(accident)} /></td>
                 <td><YesNo value={accident.head_strike} bad /></td>
+                <td className="occ-left"><Behaviours list={accident.behaviour_type} /></td>
                 <td className="wd-next"><EmergencyCall value={accident.emergency_call} /></td>
                 <td><YesNo value={accident.hospital_transfer} bad /></td>
                 <td><YesNo value={accident.obs_taken} /></td>
@@ -322,7 +389,7 @@ export default function AccidentTable({ accidents }) {
               </tr>
             ))}
             {shown.length === 0 && (
-              <tr><td colSpan={19} className="occ-none">No accidents match.</td></tr>
+              <tr><td colSpan={20} className="occ-none">No accidents match.</td></tr>
             )}
           </tbody>
         </table>

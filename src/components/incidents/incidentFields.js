@@ -11,28 +11,18 @@ export {
   fullName, initials, niceDate, niceLabel, niceTime, INJURY_ORDER, csvText, downloadCsv, todayText,
 } from "../accidents/accidentFields";
 
-// The incident types (incident_mapper.py on the backend), grouped by how serious they are
+// The incident categories (incident_mapper.py INCIDENT_CATEGORIES on the backend), grouped by how serious they are
 const TYPE_TONES = {
-  "Death": "bad",
-  "Self-harm": "bad",
-  "Physical aggression": "bad",
-  "Sexual / disinhibited behaviour": "bad",
-  "Safeguarding": "bad",
-  "Choking": "bad",
-  "Absconding / wandering": "warn",
-  "Medication error": "warn",
-  "Fall": "warn",
-  "Medical event": "warn",
-  "Burn / scald": "warn",
-  "Pressure damage": "warn",
-  "Verbal aggression": "warn",
-  "Police involvement": "warn",
-  "Skin tear / wound": "calm",
-  "Bruise": "calm",
-  "Redness / skin condition": "calm",
-  "Property damage": "calm",
-  "Smoking / fire": "calm",
-  "Behaviour / agitation": "calm",
+  "Self harm": "bad",
+  "Sexual assault": "bad",
+  "Missing person": "bad",
+  "Absconding": "bad",
+  "Behaviour": "warn",
+  "Medical": "warn",
+  "Medication": "warn",
+  "Infection control": "warn",
+  "Environmental": "warn",
+  "Near miss": "calm",
   "Other": "calm",
 };
 

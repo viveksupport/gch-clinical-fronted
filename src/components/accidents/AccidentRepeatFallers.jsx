@@ -9,12 +9,30 @@
 //   totalRepeat = how many residents had 2 or more accidents (accident_kpi → repeat_fallers), or null
 //   periodText = "01 Oct 2026 – 13 Dec 2026", shown under the title
 //   loading, error = from useAccidentRepeatFallers
+//   selectedId = the user_id the accident list is filtered to (that row is highlighted), or null
+//   onSelect   = called with the resident when their name is clicked (the page puts the name in the accident list's
+//                search; clicking the same name again clears it)
+// Export saves the list (rank, resident, home, accidents) as a .csv file.
 
 import { Repeat } from "lucide-react";
-import { fullName, initials } from "./accidentFields";
+import AccidentExportButton from "./AccidentExportButton";
+import { downloadCsv, fullName, initials, todayText } from "./accidentFields";
 
-export default function AccidentRepeatFallers({ residents, totalRepeat, periodText, loading, error }) {
+// The export's columns: [heading, (resident) => value]
+const EXPORT_COLUMNS = [
+  ["Rank", (r) => r.rank],
+  ["Resident", (r) => fullName(r)],
+  ["Care home", (r) => r.care_home_name ?? r.home_unique_id],
+  ["Accidents", (r) => r.accidents],
+];
+
+export default function AccidentRepeatFallers({ residents, totalRepeat, periodText, loading, error, selectedId, onSelect }) {
   const top = residents[0]?.accidents ?? 0;   // the bars are measured against the first (highest) resident
+
+  // Saves the list as repeat-fallers-YYYY-MM-DD.csv (each resident with their rank)
+  const canExport = !loading && !error && residents.length > 0;
+  const onExport = () => downloadCsv(`repeat-fallers-${todayText()}.csv`, EXPORT_COLUMNS,
+    residents.map((r, index) => ({ ...r, rank: index + 1 })));
 
   let content;
   if (loading) content = <p className="occ-none">Loading repeat fallers…</p>;
@@ -26,14 +44,17 @@ export default function AccidentRepeatFallers({ residents, totalRepeat, periodTe
       {residents.map((resident, index) => {
         const rank = index + 1;
         const width = top ? Math.max(6, (resident.accidents / top) * 100) : 0;
+        const isSelected = selectedId === resident.user_id;
         return (
-          <li key={resident.user_id + resident.home_unique_id} className="ac-rf__row" style={{ "--i": index }}>
+          <li key={resident.user_id + resident.home_unique_id} className={`ac-rf__row${isSelected ? " is-selected" : ""}`} style={{ "--i": index }}>
             <span className={`ac-rf__rank${rank <= 3 ? " ac-rf__rank--top" : ""}`}>{rank}</span>
             <span className="ac-rf__avatar" aria-hidden="true">{initials(resident)}</span>
-            <span className="ac-rf__who">
-              <b title={fullName(resident)}>{fullName(resident)}</b>
-              <small title={resident.care_home_name ?? ""}>{resident.care_home_name ?? resident.home_unique_id}</small>
-            </span>
+            {/* the name and home: a button that filters the accident list to this resident */}
+            <button type="button" className="ac-rf__who" onClick={() => onSelect?.(resident)} aria-pressed={isSelected}
+              title={isSelected ? "Show every resident in the accident list" : `Show only ${fullName(resident)}'s accidents in the list`}>
+              <b>{fullName(resident)}</b>
+              <small>{resident.care_home_name ?? resident.home_unique_id}</small>
+            </button>
             <span className="ac-rf__bar" aria-hidden="true"><i style={{ width: `${width}%` }} /></span>
             <span className="ac-rf__count"><b>{resident.accidents}</b> <small>accidents</small></span>
           </li>
@@ -49,15 +70,19 @@ export default function AccidentRepeatFallers({ residents, totalRepeat, periodTe
           <h2 className="occ-title"><Repeat size={16} aria-hidden="true" /> Repeat fallers</h2>
           <p>Residents with the most accidents, 2 or more · {periodText}</p>
         </div>
-        {!loading && !error && residents.length > 0 && totalRepeat != null && (
-          <div className="ac-panel__stats">
-            <span>Showing top <b>{residents.length}</b> <small>of {totalRepeat.toLocaleString()} residents</small></span>
-          </div>
-        )}
+        <div className="ac-panel__side">
+          {canExport && totalRepeat != null && (
+            <div className="ac-panel__stats">
+              <span>Showing top <b>{residents.length}</b> <small>of {totalRepeat.toLocaleString()} residents</small></span>
+            </div>
+          )}
+          <AccidentExportButton onExport={onExport} disabled={!canExport}
+            title="Download the repeat fallers as a CSV file (opens in Excel)" />
+        </div>
       </div>
       {content}
       <div className="occ-card-foot">
-        <span>Each bar is measured against the resident with the most accidents. Accidents logged in the selected homes and period.</span>
+        <span>Each bar is measured against the resident with the most accidents. Accidents logged in the selected homes and period. Click a name to see only their accidents in the list below.</span>
       </div>
     </section>
   );
