@@ -13,5 +13,5 @@ services:
     image: gch-clinical-web:${VERSION:-latest}
     container_name: gch-clinical-web
     ports:
-      - "3002:80"              # open in a browser: http://<server-ip>:3001
+      - "9001:80"              # open in a browser: http://<server-ip>:9001
     restart: unless-stopped

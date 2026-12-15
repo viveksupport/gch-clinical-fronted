@@ -10,10 +10,13 @@
 //              POST /clinical/incident_multidata (useIncidentMultidata): the care home and by-shift breakdowns.
 //   4. Body:   IncidentKpiCards (six cards), then IncidentWeeklyChart and IncidentShiftHeatmap side by side
 //              (as on the Accidents page), then the breakdowns (IncidentCrossTab: by care home, and type / location
-//              by shift), then IncidentTable (the list of incidents).
+//              by shift), then IncidentRepeatUsers, then IncidentTable (the list of incidents).
+//              POST /clinical/incident_repeat_users (useIncidentRepeatUsers): the top 10 residents with 2+ incidents.
+//   Cross filter: clicking a name in Repeat incidents puts it in the incident list's search box and scrolls to the list;
+//   clicking it again, clearing or changing the search, or Reset shows everyone again.
 //              Each loads on its own, so a slow list never holds up the cards (and the other way round).
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import PageHeader from "../components/other/PageHeader";
 import FilterBar from "../components/other/FilterBar";
 import Loader from "../components/other/Loader";
@@ -22,13 +25,15 @@ import IncidentKpiCards from "../components/incidents/IncidentKpiCards";
 import IncidentWeeklyChart from "../components/incidents/IncidentWeeklyChart";
 import IncidentShiftHeatmap from "../components/incidents/IncidentShiftHeatmap";
 import IncidentCrossTab from "../components/incidents/IncidentCrossTab";
-import { niceDate, niceLabel } from "../components/incidents/incidentFields";
+import IncidentRepeatUsers from "../components/incidents/IncidentRepeatUsers";
+import { fullName, niceDate, niceLabel } from "../components/incidents/incidentFields";
 import { startingFilters } from "../utils/filterDates";
 import { useMasterData } from "../hooks/useMasterData";
 import { useIncidents } from "../hooks/useIncidents";
 import { useIncidentKpi } from "../hooks/useIncidentKpi";
 import { useIncidentWeekly } from "../hooks/useIncidentWeekly";
 import { useIncidentMultidata } from "../hooks/useIncidentMultidata";
+import { useIncidentRepeatUsers } from "../hooks/useIncidentRepeatUsers";
 import { Building2, Clock } from "lucide-react";
 import "../css/Occupancy.css";    // the shared cards, list and table look
 import "../css/Wounds.css";       // the shared list cells (resident, status...)
@@ -63,7 +68,17 @@ export default function Incidents() {
   // ---- 1. The filters ----
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const updateFilters = (changes) => setFilters((old) => ({ ...old, ...changes }));
-  const resetFilters = () => setFilters(DEFAULT_FILTERS);
+  const resetFilters = () => { setFilters(DEFAULT_FILTERS); setResident(null); };
+
+  // The resident picked in Repeat incidents: { user_id, name, at } puts their name in the incident list's search (null = none).
+  // `at` makes every click a new object, so clicking the same name after editing the search puts it back.
+  const [resident, setResident] = useState(null);
+  const listRef = useRef(null);   // the incident list, scrolled into view when a resident is picked
+  const pickResident = (picked) => {
+    if (resident?.user_id === picked.user_id) { setResident(null); return; }   // the same name again: show everyone
+    setResident({ user_id: picked.user_id, name: fullName(picked), at: Date.now() });
+    listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   // ---- 2. The care homes: the picked ones, or all of them ----
   const master = useMasterData();   // { homes, loading, error }
@@ -74,6 +89,7 @@ export default function Incidents() {
   const incidentKpi = useIncidentKpi(filters.startDate, filters.endDate, homeIds);
   const weekly = useIncidentWeekly(filters.startDate, filters.endDate, homeIds);   // weekly trend + shift heat map
   const multi = useIncidentMultidata(filters.startDate, filters.endDate, homeIds);  // the breakdowns
+  const repeat = useIncidentRepeatUsers(filters.startDate, filters.endDate, homeIds);   // top 10 residents, 2+ incidents
 
   // "01 Sep 2026 – 14 Dec 2026", shown under the charts' titles
   const periodText = `${niceDate(filters.startDate)} – ${niceDate(filters.endDate)}`;
@@ -107,9 +123,14 @@ export default function Incidents() {
           foot="Most incidents first. Shifts by the time the incident was logged (UK time); location is read from the carer's note." />
       </div>
 
-      {incidents.loading ? <Loader text="Loading incidents…" />
-        : incidents.error ? <p className="empty">Could not load incidents ({incidents.error}). Check the API is running.</p>
-        : <IncidentTable incidents={incidents.data} />}
+      <IncidentRepeatUsers residents={repeat.residents} periodText={periodText} loading={repeat.loading} error={repeat.error}
+        selectedId={resident?.user_id ?? null} onSelect={pickResident} />
+
+      <div ref={listRef} className="ac-list-anchor">
+        {incidents.loading ? <Loader text="Loading incidents…" />
+          : incidents.error ? <p className="empty">Could not load incidents ({incidents.error}). Check the API is running.</p>
+          : <IncidentTable incidents={incidents.data} resident={resident} onClearResident={() => setResident(null)} />}
+      </div>
     </>
   );
 

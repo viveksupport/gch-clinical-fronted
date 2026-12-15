@@ -5,7 +5,7 @@
 //   Header        "Incident record", the reference, the resident and care home, when it was logged
 //   Alerts        the findings that need attention (serious type, major injury, 999 / 111, hospital, police,
 //                 safeguarding), only when present
-//   1 Incident          nature, type, location, who else was involved, presentation
+//   1 Incident          nature, type, location, who else was involved, behaviour
 //   2 Injury & response injury, emergency call, hospital transfer
 //   3 Escalation        police, safeguarding, CQC
 //   4 Notifications     nurse / senior, GP, family (a checklist)
@@ -169,7 +169,7 @@ export default function IncidentDrawer({ incident, onClose }) {
               <Row label="Others involved">
                 {incident.involved?.length ? <span className="acd-val">{niceInvolved(incident.involved)}</span> : <NotDocumented />}
               </Row>
-              <Row label="Presentation"><Tags values={incident.behaviour_type} /></Row>
+              <Row label="Behaviour"><Tags values={incident.behaviour_type} /></Row>
             </dl>
           </Section>
 

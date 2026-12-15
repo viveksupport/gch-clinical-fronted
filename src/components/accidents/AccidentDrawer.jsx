@@ -203,7 +203,7 @@ export default function AccidentDrawer({ accident, onClose }) {
                   ? <span className="acd-tags">{accident.equipment.map((v) => <span key={v}>{niceLabel(v)}</span>)}</span>
                   : <NotDocumented />}
               </Row>
-              <Row label="Presentation">
+              <Row label="Behaviour">
                 {accident.behaviour_type?.length
                   ? <span className="acd-tags">{accident.behaviour_type.map((v) => <span key={v}>{niceLabel(v)}</span>)}</span>
                   : <NotDocumented />}

@@ -62,3 +62,14 @@ export function getIncidentMultidata(startDate, endDate, homeIds) {
     home_unique_ids: homeIds,
   });
 }
+
+// POST /clinical/incident_repeat_users   the same body as /clinical/incidents   (backend: routers/incidents.py)
+//   returns: { status, message, count, data: [{ user_id, first_name, last_name, home_unique_id, care_home_name,
+//              incidents }] }   the top 10 residents with 2 or more incidents, most first
+export function getIncidentRepeatUsers(startDate, endDate, homeIds) {
+  return postwithbody("/clinical/incident_repeat_users", {
+    start_date: startDate,
+    end_date: endDate,
+    home_unique_ids: homeIds,
+  });
+}

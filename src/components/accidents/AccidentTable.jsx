@@ -4,6 +4,7 @@
 // Injury, Fall type, Location, Behaviour and Shift, each with how many rows it would show, a search box and pages of PAGE_SIZE rows.
 // Behaviour is a list per accident (behaviour_type, e.g. ["confused", "agitated"]): it shows as small tags, and its
 // filter keeps the accidents that include the picked behaviour (or "None recorded" for an empty list).
+// Emergency call: 999 or 111. A note that mentions both numbers ("111 advised 999") counts under both.
 // Click a column heading to sort by it (first click: A–Z / lowest first, second: Z–A / highest first,
 // third: back to the API's order); empty values always go last.
 // Click a row's Injury to open AccidentDrawer: every detail of that accident in a panel on the right.
@@ -135,6 +136,20 @@ function behaviourChoices(rows) {
   return withCount([["all", "All"], ...values.map((v) => [v, v === "none" ? "None recorded" : niceLabel(v)])], counts);
 }
 
+// The Emergency call filter's choices: "All", "999 call", "111 call", each with its count.
+// emergency_call holds "999", "111" or both (e.g. "999, 111"), so a call is matched by the number it includes.
+const CALLS = ["999", "111"];
+const callsOf = (accident) => CALLS.filter((number) => (accident.emergency_call ?? "").includes(number));
+
+function callChoices(rows) {
+  const counts = {};
+  rows.forEach(({ accident }) => {
+    callsOf(accident).forEach((value) => { counts[value] = (counts[value] ?? 0) + 1; });
+  });
+  const values = CALLS.filter((value) => counts[value]);   // only the ones in the data, 999 first
+  return withCount([["all", "All"], ...values.map((v) => [v, `${v} call`])], counts);
+}
+
 // Small tags for the behaviours, — when none
 function Behaviours({ list }) {
   if (!list?.length) return <span className="wd-muted">—</span>;
@@ -197,6 +212,7 @@ export default function AccidentTable({ accidents, resident, onClearResident }) 
   const [location, setLocation] = useState("all");
   const [shift, setShift] = useState("all");
   const [behaviour, setBehaviour] = useState("all");
+  const [call, setCall] = useState("all");   // emergency call: "all" / "999" / "111"
   const [sort, setSort] = useState({ key: null, dir: "asc" });   // the column the list is sorted by
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
@@ -222,6 +238,7 @@ export default function AccidentTable({ accidents, resident, onClearResident }) 
   const locationOptions = useMemo(() => choicesFor(rows, "accident_location"), [rows]);
   const shiftOptions = useMemo(() => choicesFor(rows, "shift_type", ["morning", "afternoon", "evening", "night"]), [rows]);
   const behaviourOptions = useMemo(() => behaviourChoices(rows), [rows]);
+  const callOptions = useMemo(() => callChoices(rows), [rows]);
 
   // One filter: keep the rows whose field matches the picked value ("all" keeps every row)
   const keep = (list, field, value) =>
@@ -234,8 +251,14 @@ export default function AccidentTable({ accidents, resident, onClearResident }) 
     return list.filter(({ accident }) => accident.behaviour_type?.includes(behaviour));
   };
 
-  const filtered = keepBehaviour(
-    keep(keep(keep(keep(rows, "injury", injury), "fall_type", fallType), "accident_location", location), "shift_type", shift));
+  // Emergency call: keep the accidents whose call includes the picked number
+  const keepCall = (list) => {
+    if (call === "all") return list;
+    return list.filter(({ accident }) => callsOf(accident).includes(call));
+  };
+
+  const filtered = keepCall(keepBehaviour(
+    keep(keep(keep(keep(rows, "injury", injury), "fall_type", fallType), "accident_location", location), "shift_type", shift)));
   const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const matching = words.length ? filtered.filter((row) => words.every((word) => row.text.includes(word))) : filtered;
 
@@ -306,6 +329,11 @@ export default function AccidentTable({ accidents, resident, onClearResident }) 
           <span className="occ-filter__label">Behaviour</span>
           <Dropdown className="pill" label="Behaviour" value={behaviour} active={behaviour !== "all"}
             options={behaviourOptions} onChange={resetPage(setBehaviour)} />
+        </div>
+        <div className="occ-filter dd-host">
+          <span className="occ-filter__label">Emergency call</span>
+          <Dropdown className="pill" label="Emergency call" value={call} active={call !== "all"}
+            options={callOptions} onChange={resetPage(setCall)} />
         </div>
         <div className="occ-filter dd-host">
           <span className="occ-filter__label">Shift</span>

@@ -1,7 +1,7 @@
 // IncidentTable.jsx
 // The list of incidents on the Incidents page: every incident logged in the period.
 // Same look as the accident list (the .occ- / .wd- / .ac- classes in Occupancy.css, Wounds.css and Accidents.css)
-// and the same kind of filters: Type, Injury, Location and Shift, each with how many rows it would show,
+// and the same kind of filters: Type, Injury, Location, Emergency call and Shift, each with how many rows it would show,
 // a search box and pages of PAGE_SIZE rows.
 // Click a column heading to sort by it (first click: A–Z / lowest first, second: Z–A / highest first,
 // third: back to the API's order); empty values always go last.
@@ -10,6 +10,9 @@
 //
 // Props:
 //   incidents = the period's incidents (straight from the API's data)
+//   resident  = { user_id, name, at } picked in Repeat incidents, or null. Each new pick puts the name in the search box
+//               (so the list shows that resident's incidents); null empties the box. Typing something else in the box
+//               calls onClearResident, so Repeat incidents stops highlighting the name.
 
 import { useCallback, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Download, Search, Siren } from "lucide-react";
@@ -128,6 +131,21 @@ function choicesFor(rows, field, order, asIs = false) {
   return withCount([["all", "All"], ...values.map((value) => [value, asIs ? value : niceLabel(value)])], counts);
 }
 
+// The Emergency call filter's choices: "All", "999 call", "111 call", each with its count (as on the accident list).
+// emergency_call holds "999", "111" or both, so a call is matched by the number it includes: a note that
+// mentions both counts under both.
+const CALLS = ["999", "111"];
+const callsOf = (incident) => CALLS.filter((number) => (incident.emergency_call ?? "").includes(number));
+
+function callChoices(rows) {
+  const counts = {};
+  rows.forEach(({ incident }) => {
+    callsOf(incident).forEach((value) => { counts[value] = (counts[value] ?? 0) + 1; });
+  });
+  const values = CALLS.filter((value) => counts[value]);   // only the ones in the data, 999 first
+  return withCount([["all", "All"], ...values.map((v) => [v, `${v} call`])], counts);
+}
+
 // ---- Small cells ----
 
 // Yes / No / — (null = the note doesn't say). `bad` = a Yes that needs attention (hospital, police, safeguarding).
@@ -164,15 +182,28 @@ function EmergencyCall({ value }) {
   );
 }
 
-export default function IncidentTable({ incidents }) {
+export default function IncidentTable({ incidents, resident, onClearResident }) {
   const [type, setType] = useState("all");
   const [injury, setInjury] = useState("all");
   const [location, setLocation] = useState("all");
   const [shift, setShift] = useState("all");
+  const [call, setCall] = useState("all");   // emergency call: "all" / "999" / "111"
   const [sort, setSort] = useState({ key: null, dir: "asc" });   // the column the list is sorted by
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState(null);   // the incident shown in the side panel (null = closed)
+
+  // A new pick in Repeat incidents: put the name in the search box and go to page 1. When the pick is cleared
+  // (same name clicked again, or Reset), empty the box, but only if it still holds that name: when the pick was
+  // cleared because the user typed something else, what they typed stays.
+  // (React's "adjust state when a prop changes" pattern: no extra render with the old search, as useEffect would give.)
+  const [lastPick, setLastPick] = useState(resident);
+  if (resident !== lastPick) {
+    setLastPick(resident);
+    if (resident) setSearch(resident.name);
+    else if (lastPick && search === lastPick.name) setSearch("");
+    setPage(0);
+  }
 
   const rows = useMemo(() => incidents.map((incident) => ({ incident, text: searchText(incident) })), [incidents]);
 
@@ -180,12 +211,17 @@ export default function IncidentTable({ incidents }) {
   const injuryOptions = useMemo(() => choicesFor(rows, "injury", INJURY_ORDER), [rows]);
   const locationOptions = useMemo(() => choicesFor(rows, "incident_location"), [rows]);
   const shiftOptions = useMemo(() => choicesFor(rows, "shift_type", ["morning", "afternoon", "evening", "night"]), [rows]);
+  const callOptions = useMemo(() => callChoices(rows), [rows]);
 
   // One filter: keep the rows whose field matches the picked value ("all" keeps every row)
   const keep = (list, field, value) =>
     value === "all" ? list : list.filter(({ incident }) => (incident[field] || "not_recorded") === value);
 
-  const filtered = keep(keep(keep(keep(rows, "incident_type", type), "injury", injury), "incident_location", location), "shift_type", shift);
+  // Emergency call: keep the incidents whose call includes the picked number
+  const keepCall = (list) => (call === "all" ? list : list.filter(({ incident }) => callsOf(incident).includes(call)));
+
+  const filtered = keepCall(
+    keep(keep(keep(keep(rows, "incident_type", type), "injury", injury), "incident_location", location), "shift_type", shift));
   const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const matching = words.length ? filtered.filter((row) => words.every((word) => row.text.includes(word))) : filtered;
 
@@ -202,7 +238,11 @@ export default function IncidentTable({ incidents }) {
 
   // Changing a filter or the search goes back to page 1
   const resetPage = (setter) => (value) => { setter(value); setPage(0); };
-  const onSearch = (event) => { setSearch(event.target.value); setPage(0); };
+  const onSearch = (event) => {
+    setSearch(event.target.value);
+    setPage(0);
+    if (resident && event.target.value !== resident.name) onClearResident?.();   // typed over the picked name
+  };
   // Same column: ascending → descending → not sorted; a new column starts ascending
   const onSort = (key) => {
     setSort((old) => {
@@ -247,6 +287,11 @@ export default function IncidentTable({ incidents }) {
           <span className="occ-filter__label">Location</span>
           <Dropdown className="pill" label="Location" value={location} active={location !== "all"}
             options={locationOptions} onChange={resetPage(setLocation)} />
+        </div>
+        <div className="occ-filter dd-host">
+          <span className="occ-filter__label">Emergency call</span>
+          <Dropdown className="pill" label="Emergency call" value={call} active={call !== "all"}
+            options={callOptions} onChange={resetPage(setCall)} />
         </div>
         <div className="occ-filter dd-host">
           <span className="occ-filter__label">Shift</span>
