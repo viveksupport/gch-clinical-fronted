@@ -476,7 +476,7 @@
   --warn: oklch(0.66 0.15 65);
   --bad: var(--destructive);
   --mild: oklch(0.55 0.12 230);
-  min-width: 1800px;   /* 14 columns; the table scrolls sideways inside its card on smaller screens */
+  min-width: 1900px;   /* 16 columns; the table scrolls sideways inside its card on smaller screens */
 }
 .wd-table-wrap { max-height: 620px; }
 
@@ -558,6 +558,7 @@
 .wd-status i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .wd-status--open   { --tone: var(--warn); }
 .wd-status--closed { --tone: var(--good); }
+.wd-status--suspended { --tone: var(--bad); }   /* the resident's PCS file is suspended (Suspended column) */
 
 /* progression: an arrow and the word */
 .wd-prog { display: inline-flex; align-items: center; gap: 5px; font-size: 0.74rem; font-weight: 600; color: var(--tone); }

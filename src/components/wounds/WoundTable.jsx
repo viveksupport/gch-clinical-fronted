@@ -7,12 +7,18 @@
 // each with how many rows it would show,
 // a search box and pages of PAGE_SIZE rows.
 //
+// The Suspended column (in Timeline, before Next review) shows the resident's suspended_status from service_users:
+// a red "Suspended" pill when true (e.g. away in hospital), "No" when false, — when not known.
+//
 // Props:
 //   wounds  = the period's wounds (straight from the API's data)
 //   kpi     = the API's kpi_count: the Status and Movement dropdown counts (open_wounds, active_wounds,
 //             new_wounds, closed_wounds)
 //   actions = the breakdown API's review_treatment_count: the Review and Treatment dropdown counts
 //             (due_review, upcoming_review, due_treatment, upcoming_treatment), or null while loading
+//   resident = { user_id, name, at } picked in Repeat wounds, or null. Each new pick puts the name in the search box
+//             (so the list shows that resident's wounds); null empties the box. Typing something else in the box
+//             calls onClearResident, so Repeat wounds stops highlighting the name.
 
 import { useMemo, useState } from "react";
 import {
@@ -83,6 +89,7 @@ function progressionRank(value) {
 const time = (value) => (value ? new Date(value).getTime() : null);
 const SORT_VALUES = {
   resident: (w) => fullName(w).toLowerCase(),
+  suspended: (w) => (w.suspended_status === null || w.suspended_status === undefined ? null : w.suspended_status ? 1 : 0),
   wound_type: (w) => (w.wound_type || "").toLowerCase() || null,
   // PI category in clinical order (Category I → Suspected DTI), any other category after them
   pi_category: (w) => {
@@ -240,7 +247,7 @@ function NextDate({ date, status }) {
   );
 }
 
-export default function WoundTable({ wounds, kpi, actions }) {
+export default function WoundTable({ wounds, kpi, actions, resident, onClearResident }) {
   const [status, setStatus] = useState("all");
   const [movement, setMovement] = useState("all");
   const [woundType, setWoundType] = useState("all");
@@ -251,8 +258,21 @@ export default function WoundTable({ wounds, kpi, actions }) {
   const [outside, setOutside] = useState("all");
   const [riskBand, setRiskBand] = useState("all");
   const [sort, setSort] = useState({ key: null, dir: "asc" });   // the column the list is sorted by
-  const [search, setSearch] = useState("");
+  // starts with the picked resident's name: the list is drawn again (on another tab) while a name is picked
+  const [search, setSearch] = useState(resident ? resident.name : "");
   const [page, setPage] = useState(0);
+
+  // A new pick in Repeat wounds: put the name in the search box and go to page 1. When the pick is cleared
+  // (same name clicked again, or Reset), empty the box, but only if it still holds that name: when the pick was
+  // cleared because the user typed something else, what they typed stays.
+  // (React's "adjust state when a prop changes" pattern: no extra render with the old search, as useEffect would give.)
+  const [lastPick, setLastPick] = useState(resident);
+  if (resident !== lastPick) {
+    setLastPick(resident);
+    if (resident) setSearch(resident.name);
+    else if (lastPick && search === lastPick.name) setSearch("");
+    setPage(0);
+  }
 
   const rows = useMemo(() => wounds.map((wound) => ({ wound, text: searchText(wound) })), [wounds]);
 
@@ -331,7 +351,11 @@ export default function WoundTable({ wounds, kpi, actions }) {
   const currentPage = Math.min(page, pageCount - 1);   // the list got shorter: stay in range
   const shown = sorted.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
 
-  const onSearch = (event) => { setSearch(event.target.value); setPage(0); };
+  const onSearch = (event) => {
+    setSearch(event.target.value);
+    setPage(0);
+    if (resident && event.target.value !== resident.name) onClearResident?.();   // typed over the picked name
+  };
   const onStatus = (value) => { setStatus(value); setPage(0); };
   const onMovement = (value) => { setMovement(value); setPage(0); };
   const onType = (value) => { setWoundType(value); setPage(0); };
@@ -415,7 +439,7 @@ export default function WoundTable({ wounds, kpi, actions }) {
               <th aria-hidden="true"></th>
               <th colSpan={6} className="wd-group">Wound</th>
               <th colSpan={3} className="wd-group wd-group--next">Risk</th>
-              <th colSpan={5} className="wd-group wd-group--next">Timeline</th>
+              <th colSpan={6} className="wd-group wd-group--next">Timeline</th>
             </tr>
             <tr>
               <SortHeader label="Resident" sortKey="resident" sort={sort} onSort={onSort} className="occ-left wd-sticky" />
@@ -431,6 +455,7 @@ export default function WoundTable({ wounds, kpi, actions }) {
               <SortHeader label="Recorded" sortKey="recorded" sort={sort} onSort={onSort} className="wd-next" />
               <SortHeader label="Closed" sortKey="closed" sort={sort} onSort={onSort} />
               <SortHeader label="Close reason" sortKey="close_reason" sort={sort} onSort={onSort} />
+              <SortHeader label="Suspended" sortKey="suspended" sort={sort} onSort={onSort} />
               <SortHeader label="Next review" sortKey="next_review" sort={sort} onSort={onSort} />
               <SortHeader label="Next treatment" sortKey="next_treatment" sort={sort} onSort={onSort} />
             </tr>
@@ -468,12 +493,18 @@ export default function WoundTable({ wounds, kpi, actions }) {
                 <td className="wd-next">{niceDate(wound.date_recorded)}</td>
                 <td>{wound.date_closed ? niceDate(wound.date_closed) : <span className="wd-muted">—</span>}</td>
                 <td className="wd-reason">{wound.close_reason || <span className="wd-muted">—</span>}</td>
+                {/* Suspended: the resident's PCS file is suspended (red pill), not suspended (No), or not known (—) */}
+                <td>
+                  {wound.suspended_status === true
+                    ? <span className="wd-status wd-status--suspended"><i aria-hidden="true" />Suspended</span>
+                    : wound.suspended_status === false ? <span className="wd-muted">No</span> : <span className="wd-muted">—</span>}
+                </td>
                 <td><NextDate date={wound.next_review_date} status={wound.review_status} /></td>
                 <td><NextDate date={wound.next_treatment_date} status={wound.treatment_status} /></td>
               </tr>
             ))}
             {shown.length === 0 && (
-              <tr><td colSpan={15} className="occ-none">No wounds match.</td></tr>
+              <tr><td colSpan={16} className="occ-none">No wounds match.</td></tr>
             )}
           </tbody>
         </table>

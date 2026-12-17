@@ -84,3 +84,14 @@ export function getWounds(startDate, endDate, homeIds) {
     home_unique_ids: homeIds,
   });
 }
+
+// POST /clinical/wound_repeat_users   the same body as /clinical/wounds   (backend: routers/wounds.py)
+//   returns: { status, message, count, data: [{ user_id, first_name, last_name, home_unique_id, care_home_name,
+//              wounds }] }   the top 10 residents with 2 or more wounds RECORDED in the period, most first
+export function getWoundRepeatUsers(startDate, endDate, homeIds) {
+  return postwithbody("/clinical/wound_repeat_users", {
+    start_date: startDate,
+    end_date: endDate,
+    home_unique_ids: homeIds,
+  });
+}

@@ -16,8 +16,11 @@
 //              one with WoundActionPanel beside it: reviews / treatments), then WoundMovementChart (new vs closed per
 //              month) with WoundRiskChart beside it (POST /clinical/wound_risk, useWoundRisk: open wounds by risk band),
 //              and the WoundTable (the list of wounds) last. The same WoundTable (woundList) also ends the other two tabs.
+//   Repeat wounds (POST /clinical/wound_repeat_users, useWoundRepeatUsers): the top 10 residents with 2+ new wounds,
+//   shown just above the wound list on every tab. Cross filter: clicking a name puts it in the wound list's search box
+//   and scrolls to the list; clicking it again, clearing or changing the search, or Reset shows everyone again.
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { HeartPulse, Layers, LayoutDashboard } from "lucide-react";
 import PageHeader from "../components/other/PageHeader";
 import FilterBar from "../components/other/FilterBar";
@@ -34,9 +37,10 @@ import WoundMovementChart from "../components/wounds/WoundMovementChart";
 import WoundNetMovementChart from "../components/wounds/WoundNetMovementChart";
 import WoundOriginPanel from "../components/wounds/WoundOriginPanel";
 import WoundRiskChart from "../components/wounds/WoundRiskChart";
+import WoundRepeatUsers from "../components/wounds/WoundRepeatUsers";
 import WoundTable from "../components/wounds/WoundTable";
 import { WoundTabPlaceholder, WoundTabs } from "../components/wounds/WoundTabs";
-import { niceDate } from "../components/wounds/woundFields";
+import { fullName, niceDate } from "../components/wounds/woundFields";
 import { startingFilters } from "../utils/filterDates";
 import { useMasterData } from "../hooks/useMasterData";
 import { useWoundBreakdown } from "../hooks/useWoundBreakdown";
@@ -45,8 +49,10 @@ import { useWoundKpi } from "../hooks/useWoundKpi";
 import { useWoundOutcome } from "../hooks/useWoundOutcome";
 import { useWoundRisk } from "../hooks/useWoundRisk";
 import { useWounds } from "../hooks/useWounds";
+import { useWoundRepeatUsers } from "../hooks/useWoundRepeatUsers";
 import "../css/Occupancy.css";   // the shared cards, list and table look
 import "../css/Wounds.css";
+import "../css/Accidents.css";  // the Repeat wounds card (.ac-rf) and its Export button (.ac-export), shared with Accidents
 
 // Starts on the last 6 months and all care homes, like the Occupancy page.
 const DEFAULT_FILTERS = startingFilters("6");
@@ -78,7 +84,17 @@ export default function Wounds() {
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [tab, setTab] = useState(WOUND_TABS[0].id);   // the tab under the KPI cards
   const updateFilters = (changes) => setFilters((old) => ({ ...old, ...changes }));
-  const resetFilters = () => setFilters(DEFAULT_FILTERS);
+  const resetFilters = () => { setFilters(DEFAULT_FILTERS); setResident(null); };
+
+  // The resident picked in Repeat wounds: { user_id, name, at } puts their name in the wound list's search (null = none).
+  // `at` makes every click a new object, so clicking the same name after editing the search puts it back.
+  const [resident, setResident] = useState(null);
+  const listRef = useRef(null);   // the wound list, scrolled into view when a resident is picked
+  const pickResident = (picked) => {
+    if (resident?.user_id === picked.user_id) { setResident(null); return; }   // the same name again: show everyone
+    setResident({ user_id: picked.user_id, name: fullName(picked), at: Date.now() });
+    listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   // ---- 2. The care homes: the picked ones, or all of them ----
   const master = useMasterData();   // { homes, loading, error }
@@ -91,6 +107,7 @@ export default function Wounds() {
   const outcome = useWoundOutcome(filters.startDate, filters.endDate, homeIds);   // the Wound outcome & healing tab
   const risk = useWoundRisk(filters.startDate, filters.endDate, homeIds);         // the Wound risk score card
   const category = useWoundCategory(filters.startDate, filters.endDate, homeIds); // the Pressure injuries tab
+  const repeat = useWoundRepeatUsers(filters.startDate, filters.endDate, homeIds);  // top 10 residents, 2+ new wounds
 
   // The categories per home in the heat map's shape: columns { key, wound_type, count }, rows with total_wounds
   const categoryColumns = useMemo(() => category.categories.map((row) => ({
@@ -109,13 +126,18 @@ export default function Wounds() {
 
   const periodText = `${niceDate(filters.startDate)} – ${niceDate(filters.endDate)}`;
 
-  // The list of wounds: the last thing on every tab (the same list and filters on each)
+  // The Repeat wounds card, then the list of wounds: the last things on every tab (the same list and filters on each)
   const woundList = (
-    <div className="wd-table-last">
-      {wounds.loading ? <Loader text="Loading wounds…" />
-        : wounds.error ? <p className="empty">Could not load wounds ({wounds.error}). Check the API is running.</p>
-        : <WoundTable wounds={wounds.data} kpi={woundKpi.kpi} actions={breakdown.actions} />}
-    </div>
+    <>
+      <WoundRepeatUsers residents={repeat.residents} periodText={periodText} loading={repeat.loading} error={repeat.error}
+        selectedId={resident?.user_id ?? null} onSelect={pickResident} />
+      <div ref={listRef} className="wd-table-last ac-list-anchor">
+        {wounds.loading ? <Loader text="Loading wounds…" />
+          : wounds.error ? <p className="empty">Could not load wounds ({wounds.error}). Check the API is running.</p>
+          : <WoundTable wounds={wounds.data} kpi={woundKpi.kpi} actions={breakdown.actions}
+              resident={resident} onClearResident={() => setResident(null)} />}
+      </div>
+    </>
   );
 
   // ---- 4. The page body ----
