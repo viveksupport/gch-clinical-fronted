@@ -9,14 +9,16 @@
 // sessionStorage keeps the data until this browser TAB is closed (a refresh keeps it).
 // The session also ends by itself after SESSION_HOURS, even if the tab stays open.
 //
-// IMPORTANT: this only decides what the WEBSITE shows. It does not protect the API:
-// anyone can still call the API directly. Protecting the API needs a token checked by the server.
+// It also keeps the login's access_token: client.js sends it on every API call
+// (Authorization: Bearer <token>), and the API decides from it who the user is, which homes
+// and which pages they may see. The session ends when the token does (1 hour, the API's expires_in).
 
 const SESSION_KEY = "gch_user";   // the name the data is stored under
 const SESSION_HOURS = 8;          // how long a login lasts
 
 // Stores the logged-in user.
-//   takes: { user_name, first_name, last_name, roles, features, home_ids, all_feature_codes } from the login reply
+//   takes: { user_name, first_name, last_name, roles, features, access_token, expires_in } from the login reply
+//   (the care homes are not kept here: GET /homes gives them, and the API checks them on every call)
 export function saveSession(user) {
   const session = {
     user_name: user.user_name,
@@ -30,9 +32,10 @@ export function saveSession(user) {
       can_read: Boolean(feature.can_read),
       can_write: Boolean(feature.can_write),
     })),
-    // the care homes this user can see
-    home_ids: user.home_ids || [],
-    expires_at: Date.now() + SESSION_HOURS * 60 * 60 * 1000,   // now + 8 hours, in milliseconds
+    // the login token, sent on every API call (never the password)
+    access_token: user.access_token || "",
+    // ends with the token: expires_in seconds from now (the API says 3600), never more than SESSION_HOURS
+    expires_at: Date.now() + Math.min((Number(user.expires_in) || 3600), SESSION_HOURS * 60 * 60) * 1000,
   };
   try {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));   // sessionStorage only stores text
@@ -48,7 +51,7 @@ export function getSession() {
     if (!text) return null;
 
     const session = JSON.parse(text);   // text back into an object
-    if (!session?.user_name || !(session.expires_at > Date.now())) {
+    if (!session?.user_name || !session.access_token || !(session.expires_at > Date.now())) {
       sessionStorage.removeItem(SESSION_KEY);   // run out or broken: forget it
       return null;
     }
@@ -56,6 +59,11 @@ export function getSession() {
   } catch {
     return null;
   }
+}
+
+// The login token for the API ("" when nobody is logged in).
+export function getToken() {
+  return getSession()?.access_token || "";
 }
 
 // Forgets the logged-in user (sign out).

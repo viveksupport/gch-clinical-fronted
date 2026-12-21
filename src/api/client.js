@@ -6,7 +6,26 @@
 // The API address: set VITE_API_URL in a .env file next to package.json to change it
 // (for example VITE_API_URL=http://192.168.8.130:8080); otherwise http://localhost:8080 is used.
 
+import { clearSession, getToken } from "../utils/session";
+
 const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8080";
+
+// The headers for every call: JSON, plus the login token when there is one
+//   Authorization: Bearer <access_token>   (the API decides from it who the user is)
+function headers() {
+  const token = getToken();
+  return {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
+// 401 = the login is no longer valid (expired, logged out, or a newer login elsewhere):
+// forget it and go back to the sign-in page. The full page load also empties the API cache.
+function signedOut() {
+  clearSession();
+  if (window.location.pathname !== "/") window.location.replace("/");
+}
 
 // Turns a failed reply into an Error with a clear message, using the API's own explanation when there is one.
 //   FastAPI sends { "detail": "start_date must be on or before end_date" } (400) or a list of field problems (422).
@@ -29,9 +48,10 @@ async function errorFrom(response) {
 export async function postwithbody(path, body) {
   const response = await fetch(BASE_URL + path, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },   // tells the API the body is JSON
+    headers: headers(),   // JSON, plus the login token
     body: JSON.stringify(body),                         // turns the object into JSON text
   });
+  if (response.status === 401) signedOut();             // login expired or ended
   if (!response.ok) throw await errorFrom(response);    // for example 400, 404, 422 or 500
   return response.json();
 }
@@ -40,8 +60,9 @@ export async function postwithbody(path, body) {
 export async function get(path) {
   const response = await fetch(BASE_URL + path, {
     method: "GET",
-    headers: { "Content-Type": "application/json" },
+    headers: headers(),
   });
+  if (response.status === 401) signedOut();             // login expired or ended
   if (!response.ok) throw await errorFrom(response);
   return response.json();
 }

@@ -3,6 +3,7 @@ import logo from "../../assets/goldcare-logo.svg";
 import { Icon } from "./Icon";
 import "../../css/Sidebar.css"
 import { clearSession } from "../../utils/session";
+import { logout } from "../../api/loginapi";
 import { canRead } from "../../utils/access";
 import { useQueryClient } from "@tanstack/react-query";
 import { NAV_GROUPS } from "../../utils/navItems";   // the sidebar links (shared with App.jsx's routes)
@@ -12,6 +13,7 @@ export default function Sidebar() {
   const queryClient = useQueryClient();     // the shared API cache (TanStack Query)
 
   function onSignOut() {
+    logout();                               // end the login on the server too (the token stops working)
     clearSession();                         // forget the logged-in user
     queryClient.clear();                    // forget their cached API data too
     navigate("/", { replace: true });   // replace: the Back button won't reopen the dashboard

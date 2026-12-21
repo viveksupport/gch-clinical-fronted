@@ -1,6 +1,6 @@
 // useMasterData.js
-// The care homes the logged-in user may see: loaded ONCE from /master_data and shared by every page
-// (TanStack Query cache), then cut down to the home_ids in the login session.
+// The care homes the logged-in user may see: loaded ONCE from /homes and shared by every page
+// (TanStack Query cache). The backend already sends only this user's homes (from the login token).
 //
 // Every page gets the same three things:
 //   homes   = [{ id, name }, ...] sorted A to Z   (id = home_unique_id, what the APIs need)
@@ -10,7 +10,6 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getMasterData } from "../api/masterdataapi";
-import { getSession } from "../utils/session";
 
 // The API reply { status, message, count, data: [...] } → [{ id, name }, ...] sorted by name
 function homesFromReply(masterReply) {
@@ -23,20 +22,13 @@ function homesFromReply(masterReply) {
 
 export function useMasterData() {
   const query = useQuery({
-    queryKey: ["masterData"],     // the name of this data in the cache
+    queryKey: ["homes"],          // the name of this data in the cache
     queryFn: getMasterData,       // the API call
     staleTime: Infinity,          // never reload during this visit (the homes list rarely changes)
   });
 
-  // The homes this user may see, as text: "H1,H2" ("" when none).
-  // Text, not a list: getSession() makes a new list every time, and useMemo would treat it as changed.
-  const allowedText = (getSession()?.home_ids || []).join(",");
-
-  // Only the allowed homes; worked out again only when the reply or the allowed homes change
-  const homes = useMemo(() => {
-    const allowed = new Set(allowedText ? allowedText.split(",") : []);
-    return homesFromReply(query.data).filter((home) => allowed.has(home.id));
-  }, [query.data, allowedText]);
+  // [{ id, name }, ...] A to Z; worked out again only when the reply changes
+  const homes = useMemo(() => homesFromReply(query.data), [query.data]);
 
   return {
     homes,
