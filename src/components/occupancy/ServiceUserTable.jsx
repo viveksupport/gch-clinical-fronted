@@ -13,8 +13,9 @@
 //   endDate   = the period's last day, "2026-12-31" (the filter bar's To; counted only up to today, like the API)
 
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, CircleCheck, CirclePause, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, CircleCheck, CirclePause, Download, Search } from "lucide-react";
 import Dropdown from "../other/Dropdown";
+import { downloadCsv } from "../accidents/accidentFields";
 import "../../css/FilterBar.css";   // the Dropdown's look (its rules also apply under .dd-host)
 
 const PAGE_SIZE = 50;
@@ -90,6 +91,85 @@ function reasonOf(user) {
 // The suspended category choices in the dropdown: [value, text].
 const REASON_OPTIONS = [["all", "All"], ...REASONS.map((category) => [category, category])];
 
+// ---- Sorting: click a column heading (A–Z / oldest / lowest first, then the other way, then as the API sent them) ----
+// The value each column sorts by: text in lower case, "YYYY-MM-DD" dates as they are (they sort like dates), null = empty
+const lower = (value) => (value ? String(value).toLowerCase() : null);
+const SORT_VALUES = {
+  name: (user) => lower([user.last_name, user.first_name].filter(Boolean).join(" ")),   // by surname, then first name
+  home: (user) => lower(user.care_home_name),
+  dnacpr: (user) => user.dna_cpr || null,
+  status: (user) => lower(user.file_status),
+  moved_in: (user) => user.move_in_date || null,
+  closed: (user) => user.file_closed || null,
+  closed_category: (user) => lower(user.closed_category),
+  closed_reason: (user) => lower(user.closed_reason),
+  suspended: (user) => (user.suspended_status ? 1 : 0),     // not suspended first when ascending
+  suspended_date: (user) => user.suspended_date || null,
+  suspended_category: (user) => lower(user.suspended_category),
+  suspended_reason: (user) => lower(user.suspended_reason),
+};
+
+// A column heading that sorts: the label and an arrow (↕ not sorted, ↑ lowest / A first, ↓ highest / Z first).
+// help = what the column counts, shown on hover (optional).
+// The arrow is kept on the same line as the label's last word, so a heading that wraps ("Avg / occupied ↕")
+// never leaves the arrow on a line of its own or beside a two-line block.
+function SortHeader({ label, sortKey, sort, onSort, className, help }) {
+  const active = sort.key === sortKey;
+  const Arrow = !active ? ArrowUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown;
+  const words = label.split(" ");
+  const lastWord = words.pop();
+  return (
+    <th className={className} title={help} aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
+      <button type="button" className={`occ-sort${active ? " is-active" : ""}`} onClick={() => onSort(sortKey)}
+        title={help ? undefined : `Sort by ${label.toLowerCase()}`}>
+        {words.length > 0 && `${words.join(" ")} `}
+        <span className="occ-sort__end">{lastWord}<Arrow size={11} strokeWidth={2.5} aria-hidden="true" /></span>
+      </button>
+    </th>
+  );
+}
+
+// Sorts items by sort = { key, dir: "asc" | "desc" } using valueOf[key](item); empty values last whichever way;
+// no key = the order the API sent
+function sortItems(items, sort, valueOf) {
+  if (!sort.key) return items;
+  const getValue = valueOf[sort.key];
+  const sign = sort.dir === "asc" ? 1 : -1;
+  return [...items].sort((a, b) => {
+    const x = getValue(a);
+    const y = getValue(b);
+    if (x == null && y == null) return 0;
+    if (x == null) return 1;
+    if (y == null) return -1;
+    if (typeof x === "string") return x.localeCompare(y) * sign;
+    return (x - y) * sign;
+  });
+}
+
+// Same column: ascending → descending → not sorted; a new column starts ascending
+const nextSort = (old, key) => {
+  if (old.key !== key) return { key, dir: "asc" };
+  if (old.dir === "asc") return { key, dir: "desc" };
+  return { key: null, dir: "asc" };
+};
+
+// The export's columns, in order: [heading, (user) => value]. Dates stay "YYYY-MM-DD" so Excel reads them as dates.
+const EXPORT_COLUMNS = [
+  ["First name", (user) => user.first_name],
+  ["Last name", (user) => user.last_name],
+  ["Care home", (user) => user.care_home_name],
+  ["DNACPR recorded", (user) => user.dna_cpr],
+  ["File status", (user) => (user.file_status ? statusText(user.file_status) : "")],
+  ["Moved in", (user) => user.move_in_date],
+  ["Closed", (user) => user.file_closed],
+  ["Closed category", (user) => user.closed_category],
+  ["Closed reason", (user) => user.closed_reason],
+  ["Suspended", (user) => Boolean(user.suspended_status)],
+  ["Suspension last changed", (user) => user.suspended_date],
+  ["Suspended category", (user) => user.suspended_category],
+  ["Suspended reason", (user) => user.suspended_reason],
+];
+
 export default function ServiceUserTable({ users, startDate, endDate }) {
   const [status, setStatus] = useState("all");
   const [movement, setMovement] = useState("all");
@@ -98,6 +178,7 @@ export default function ServiceUserTable({ users, startDate, endDate }) {
   const [reason, setReason] = useState("all");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
+  const [sort, setSort] = useState({ key: null, dir: "asc" });   // the column the list is sorted by
 
   // The period's last day, never after today (the API counts the same way)
   const lastDay = endDate && endDate < todayText() ? endDate : todayText();
@@ -143,9 +224,13 @@ export default function ServiceUserTable({ users, startDate, endDate }) {
   const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const matching = words.length ? byReason.filter((row) => words.every((word) => row.text.includes(word))) : byReason;
 
+  // Sorted before paging, so the order runs across every page (sortItems gets the row's user)
+  const sorted = useMemo(() => sortItems(matching, sort, Object.fromEntries(
+    Object.entries(SORT_VALUES).map(([key, valueOf]) => [key, (row) => valueOf(row.user)]))), [matching, sort]);
+
   const pageCount = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount - 1);   // the list got shorter (new search or filters): stay in range
-  const shown = matching.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
+  const shown = sorted.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
 
   const onSearch = (event) => { setSearch(event.target.value); setPage(0); };
   const onStatus = (value) => { setStatus(value); setPage(0); };
@@ -153,6 +238,10 @@ export default function ServiceUserTable({ users, startDate, endDate }) {
   const onMovement = (value) => { setMovement(value); setPage(0); };
   const onClosed = (value) => { setClosed(value); setPage(0); };
   const onReason = (value) => { setReason(value); setPage(0); };
+  const onSort = (key) => { setSort((old) => nextSort(old, key)); setPage(0); };
+
+  // Saves what the list shows (filters, search and sort, every page) as service-users-2026-07-01-to-2026-12-23.csv
+  const onExport = () => downloadCsv(`service-users-${startDate}-to-${lastDay}.csv`, EXPORT_COLUMNS, sorted.map((row) => row.user));
 
   return (
     <section className="occ-card occ-list" aria-label="Service users">
@@ -161,10 +250,16 @@ export default function ServiceUserTable({ users, startDate, endDate }) {
           <h2>Service users</h2>
           <p>{matching.length.toLocaleString()} {matching.length === 1 ? "service user" : "service users"} in the period</p>
         </div>
-        <label className="occ-search">
-          <Search size={15} aria-hidden="true" />
-          <input type="search" value={search} onChange={onSearch} placeholder="Search home, name or reason…" aria-label="Search service users" />
-        </label>
+        <div className="occ-head-actions">
+          <label className="occ-search">
+            <Search size={15} aria-hidden="true" />
+            <input type="search" value={search} onChange={onSearch} placeholder="Search home, name or reason…" aria-label="Search service users" />
+          </label>
+          <button type="button" className="occ-export" onClick={onExport} disabled={matching.length === 0}
+            title="Download the service users shown as a CSV file (opens in Excel)">
+            <Download size={14} strokeWidth={2.25} aria-hidden="true" />Export
+          </button>
+        </div>
       </div>
 
       {/* The list's own filters, in a row of their own under the title */}
@@ -206,21 +301,21 @@ export default function ServiceUserTable({ users, startDate, endDate }) {
               <th colSpan={4} className="occ-group occ-group--susp">Suspension (current)</th>
             </tr>
             <tr>
-              <th className="occ-left">Name</th>
-              <th>Home</th>
+              <SortHeader label="Name" sortKey="name" sort={sort} onSort={onSort} className="occ-left" />
+              <SortHeader label="Home" sortKey="home" sort={sort} onSort={onSort} />
               {/* dna_cpr: the date a DNACPR was recorded in PCS */}
-              <th>DNACPR</th>
-              <th>Status</th>
+              <SortHeader label="DNACPR" sortKey="dnacpr" sort={sort} onSort={onSort} />
+              <SortHeader label="Status" sortKey="status" sort={sort} onSort={onSort} />
               {/* move_in_date: the day they moved in, the date New admissions and the Admitted filter use */}
-              <th>Moved in</th>
-              <th>Closed</th>
-              <th>Closed category</th>
-              <th>Closed reason</th>
-              <th className="occ-susp--first">Status</th>
+              <SortHeader label="Moved in" sortKey="moved_in" sort={sort} onSort={onSort} />
+              <SortHeader label="Closed" sortKey="closed" sort={sort} onSort={onSort} />
+              <SortHeader label="Closed category" sortKey="closed_category" sort={sort} onSort={onSort} />
+              <SortHeader label="Closed reason" sortKey="closed_reason" sort={sort} onSort={onSort} />
+              <SortHeader label="Status" sortKey="suspended" sort={sort} onSort={onSort} className="occ-susp--first" />
               {/* suspended_date is the last time the suspension changed (started or ended), so it is named that way */}
-              <th>Last changed</th>
-              <th>Category</th>
-              <th>Reason</th>
+              <SortHeader label="Last changed" sortKey="suspended_date" sort={sort} onSort={onSort} />
+              <SortHeader label="Category" sortKey="suspended_category" sort={sort} onSort={onSort} />
+              <SortHeader label="Reason" sortKey="suspended_reason" sort={sort} onSort={onSort} />
             </tr>
           </thead>
           <tbody>

@@ -8,8 +8,9 @@
 //   result = useYearKpis(): { data: the API reply or null, loading, error }
 
 import { useMemo, useState } from "react";
-import { Grid3x3 } from "lucide-react";
+import { Download, Grid3x3 } from "lucide-react";
 import Dropdown from "../other/Dropdown";
+import { downloadCsv } from "../accidents/accidentFields";
 import "../../css/FilterBar.css";   // the Dropdown's look (its rules also apply under .dd-host)
 
 // 96.04 → "96.0%", nothing → "—" (a home with no CQC beds)
@@ -74,6 +75,25 @@ const METRICS = {
 const METRIC_OPTIONS = Object.entries(METRICS).map(([key, metric]) => [key, metric.label]);
 const BANDS = ["good", "warn", "bad"];
 
+// ---- Export: one line per home per month, with every metric (not only the picked one) ----
+// 96.0412 → 96.0, nothing → "" (an empty cell)
+const oneDecimal = (value) => (value == null ? "" : Math.round(value * 10) / 10);
+
+// The export's columns, in order: [heading, (line) => value]. line = { name, month, figures }
+const EXPORT_COLUMNS = [
+  ["Care home", (line) => line.name],
+  ["Month", (line) => line.month.month_name],
+  ["Month start", (line) => `${line.month.month}-01`],
+  ["Partial month", (line) => Boolean(line.month.is_partial)],
+  ["Occupancy %", (line) => oneDecimal(line.figures.occupancy_rate)],
+  ["Avg occupied", (line) => oneDecimal(line.figures.occupancy)],
+  ["New admissions", (line) => line.figures.new_admission],
+  ["Discharges", (line) => line.figures.recent_discharge],
+  ["Net movement", (line) => line.figures.net_movement],
+  ["Deaths", (line) => line.figures.recent_deaths],
+  ["Budget variance %", (line) => oneDecimal(line.figures.budget_variance)],
+];
+
 // A row's figures by month: { "2026-04": {...}, ... }
 const byMonth = (months) => Object.fromEntries(months.map((month) => [month.month, month]));
 
@@ -89,6 +109,19 @@ export default function YearMatrix({ result }) {
   const portfolio = useMemo(() => (reply ? byMonth(reply.portfolio.months) : null), [reply]);
 
   const thisMonth = reply?.months.find((month) => month.is_partial);
+
+  // Saves every home's months (and All homes last) as financial-year-2026-27.csv. Months with no figures yet are left out.
+  const onExport = () => {
+    const lines = [];
+    const addHome = (name, months) => reply.months.forEach((month) => {
+      const figures = months[month.month];
+      if (figures) lines.push({ name, month, figures });
+    });
+    rows.forEach((row) => addHome(row.name || row.id, row.months));
+    addHome("All homes", portfolio);
+    const year = String(reply.financial_year).replace(/[^\w-]+/g, "-");   // "2026/27" → "2026-27" (no / in file names)
+    downloadCsv(`financial-year-${year}.csv`, EXPORT_COLUMNS, lines);
+  };
 
   let content;
   if (result.loading) content = <p className="occ-none">Loading the financial year…</p>;
@@ -145,9 +178,15 @@ export default function YearMatrix({ result }) {
           <h2 className="occ-title"><Grid3x3 size={16} aria-hidden="true" /> Financial year performance (Apr – Mar)</h2>
           <p>Spot recurring occupancy shortfalls, discharge spikes and months with more deaths, home by home</p>
         </div>
-        <div className="occ-filter dd-host">
-          <span className="occ-filter__label">Metric</span>
-          <Dropdown className="pill" label="Metric" value={metricKey} options={METRIC_OPTIONS} onChange={setMetricKey} />
+        <div className="occ-head-actions">
+          <div className="occ-filter dd-host">
+            <span className="occ-filter__label">Metric</span>
+            <Dropdown className="pill" label="Metric" value={metricKey} options={METRIC_OPTIONS} onChange={setMetricKey} />
+          </div>
+          <button type="button" className="occ-export" onClick={onExport} disabled={!reply || rows.length === 0}
+            title="Download every metric for each home and month as a CSV file (opens in Excel)">
+            <Download size={14} strokeWidth={2.25} aria-hidden="true" />Export
+          </button>
         </div>
       </div>
 

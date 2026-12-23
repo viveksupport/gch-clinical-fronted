@@ -841,3 +841,97 @@
   pointer-events: none;          /* never steals the hover from the bars */
 }
 .occ-chart__tip b { margin-left: auto; padding-left: 12px; font-variant-numeric: tabular-nums; }
+
+/* ---------- Export button (ServiceUserTable.jsx, YearMatrix.jsx) ---------- */
+.occ-head-actions {
+  display: flex;
+  align-items: flex-end;       /* the button lines up with the search box / the Metric dropdown */
+  gap: 8px;
+  margin-left: auto;           /* stay on the right, even when the title wraps */
+  min-width: 0;
+}
+.occ-head-actions .occ-search { flex: 0 1 300px; width: 300px; min-width: 140px; }
+
+.occ-export {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.occ-export svg { flex-shrink: 0; }
+.occ-export:hover:not(:disabled) {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: color-mix(in oklab, var(--primary) 6%, var(--card));
+}
+.occ-export:focus-visible {
+  outline: 0;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 18%, transparent);
+}
+.occ-export:disabled { opacity: 0.5; cursor: not-allowed; }
+
+@media (max-width: 640px) {
+  .occ-head-actions { width: 100%; }
+  .occ-head-actions .occ-search { flex: 1 1 auto; width: auto; }
+}
+
+/* ---------- Sortable column headings (ServiceUserTable.jsx, HomeKpiTable.jsx SortHeader) ---------- */
+/* The heading is a plain text button: it takes the cell's alignment (left for Name, centred elsewhere) and stays
+   on ONE line with its arrow, in both the service user list and the care home summary. */
+.occ-sort {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-align: inherit;
+  white-space: nowrap;         /* "Last changed ↕" on one line: the column widens to fit instead */
+  color: inherit;
+  cursor: pointer;
+}
+.occ-sort__end { white-space: nowrap; }   /* the last word and its arrow never split */
+.occ-sort svg {
+  display: inline-block;
+  margin-left: 4px;
+  vertical-align: -1px;        /* sits on the text's middle, not its top */
+  opacity: 0.35;
+  transition: opacity 0.15s ease;
+}
+.occ-sort:hover { color: var(--foreground); }
+.occ-sort:hover svg, .occ-sort.is-active svg { opacity: 1; }
+.occ-sort.is-active { color: var(--primary); }
+.occ-sort:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 3px; }
+
+/* ---------- care home summary (HomeKpiTable.jsx): every column name on ONE line ---------- */
+/* Each column is wide enough for its heading and arrow on a single line; the table scrolls sideways
+   on screens narrower than that. (.occ-compare reuses .occ-home-table, so it is left out.) */
+.occ-home-table:not(.occ-compare) { min-width: 1840px; }
+.occ-home-table:not(.occ-compare) thead .occ-sub-row th { vertical-align: middle; padding-top: 8px; padding-bottom: 8px; }
+
+.occ-home-table:not(.occ-compare) .occ-col-beds       { width: 100px; }
+.occ-home-table:not(.occ-compare) .occ-col-occupied   { width: 120px; }
+.occ-home-table:not(.occ-compare) .occ-col-rate       { width: 120px; }
+.occ-home-table:not(.occ-compare) .occ-col-available  { width: 128px; }
+.occ-home-table:not(.occ-compare) .occ-col-budget     { width: 126px; }
+.occ-home-table:not(.occ-compare) .occ-col-variance   { width: 150px; }
+.occ-home-table:not(.occ-compare) .occ-col-admissions { width: 108px; }
+.occ-home-table:not(.occ-compare) .occ-col-discharges { width: 110px; }
+.occ-home-table:not(.occ-compare) .occ-col-net        { width: 110px; }
+.occ-home-table:not(.occ-compare) .occ-col-deaths     { width: 92px; }
+.occ-home-table:not(.occ-compare) .occ-col-hospital   { width: 156px; }
+.occ-home-table:not(.occ-compare) .occ-col-suspended  { width: 126px; }

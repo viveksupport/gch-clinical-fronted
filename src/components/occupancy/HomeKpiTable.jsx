@@ -7,8 +7,10 @@
 //   onMonthChange = called with the new month ("2026-09") when a different month or year is picked
 //   result        = useHomeKpis(): { data: [home rows], total, loading, error }
 
-import { Building2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Building2, Download } from "lucide-react";
 import Dropdown from "../other/Dropdown";
+import { downloadCsv } from "../accidents/accidentFields";
 import { thisMonth } from "../../utils/filterDates";
 import "../../css/FilterBar.css";   // the Dropdown's look (its rules also apply under .dd-host)
 
@@ -97,44 +99,125 @@ function ratingText(rating) {
 // The column groups, left to right. Each says WHEN its figures are measured (note), because they differ:
 // capacity is a monthly average, movement and deaths happen within the month, and suspension is the
 // status right now (suspended_status today, open files only), not a count of events in the month.
-// columns: [key, heading, what it counts (shown on hover)]
+// columns: [key, heading, what it counts (shown on hover), the API field it shows (also what it sorts by)]
 const GROUPS = [
   {
     title: "Capacity", note: "Monthly average",
     columns: [
-      ["beds", "CQC beds", "Registered beds from the home's CQC record"],
-      ["occupied", "Avg occupied", "Average beds in use per day: each resident's days in the home this month, added up, ÷ days in the month"],
-      ["rate", "Occupancy %", "Avg occupied ÷ CQC beds"],
-      ["available", "Available beds", "CQC beds − avg occupied: the beds free on an average day"],
-      ["budget", "Budgeted occ.", "Beds the budget expects to be in use this month (from Occupancy Budget in the admin panel)"],
-      ["variance", "Budget variance", "(Avg occupied − budgeted occ.) ÷ CQC beds, in percentage points. Met = at or above budget"],
+      ["beds", "CQC beds", "Registered beds from the home's CQC record", "cqc_bed_count"],
+      ["occupied", "Avg occupied", "Average beds in use per day: each resident's days in the home this month, added up, ÷ days in the month", "occupancy"],
+      ["rate", "Occupancy %", "Avg occupied ÷ CQC beds", "occupancy_rate"],
+      ["available", "Available beds", "CQC beds − avg occupied: the beds free on an average day", "available_beds"],
+      ["budget", "Budgeted occ.", "Beds the budget expects to be in use this month (from Occupancy Budget in the admin panel)", "beds_budget"],
+      ["variance", "Budget variance", "(Avg occupied − budgeted occ.) ÷ CQC beds, in percentage points. Met = at or above budget", "budget_variance"],
     ],
   },
   {
     title: "Resident movement", note: "In the month",
     columns: [
-      ["admissions", "Admissions", "Residents who moved in during the month"],
-      ["discharges", "Discharges", "Files closed during the month, for any reason (deaths included)"],
-      ["net", "Net change", "Admissions − discharges"],
+      ["admissions", "Admissions", "Residents who moved in during the month", "new_admission"],
+      ["discharges", "Discharges", "Files closed during the month, for any reason (deaths included)", "recent_discharge"],
+      ["net", "Net change", "Admissions − discharges", "net_movement"],
     ],
   },
   {
     title: "Deaths", note: "In the month",
     columns: [
-      ["deaths", "Deaths", "Files closed during the month as Deceased (expected or unexpected); also counted in Discharges"],
+      ["deaths", "Deaths", "Files closed during the month as Deceased (expected or unexpected); also counted in Discharges", "recent_deaths"],
     ],
   },
   {
     title: "Suspension", note: "Current", live: true,
     columns: [
-      ["hospital", "Hospital admission", "Open files suspended right now with the category Hospital admission"],
-      ["suspended", "All suspended", "Open files suspended right now, for any reason (hospital admissions included)"],
+      ["hospital", "Hospital admission", "Open files suspended right now with the category Hospital admission", "hospital_admission"],
+      ["suspended", "All suspended", "Open files suspended right now, for any reason (hospital admissions included)", "suspended_profiles"],
     ],
   },
 ];
 
 // Every number column in order, for the column widths
 const COLUMNS = GROUPS.flatMap((group) => group.columns);
+
+// ---- Sorting: click a column heading (A–Z / lowest first, then the other way, then as the API sent them) ----
+// The CQC ratings, best first, so sorting the rating column ascending puts Outstanding on top
+const RATING_ORDER = ["outstanding", "good", "requires-improvement", "inadequate"];
+// The value each column sorts by: the name in lower case, the rating's place in RATING_ORDER, the number columns'
+// API field as it is (null = empty, sorted last)
+const SORT_VALUES = {
+  name: (home) => (home.care_home_name || home.home_unique_id || "").toLowerCase(),
+  rating: (home) => {
+    const place = RATING_ORDER.indexOf(ratingClass(home.cqc_rating));
+    return place === -1 ? null : place;   // not rated: last
+  },
+  ...Object.fromEntries(COLUMNS.map(([key, , , field]) => [key, (home) => home[field] ?? null])),
+};
+
+// A column heading that sorts: the label and an arrow (↕ not sorted, ↑ lowest / A first, ↓ highest / Z first).
+// help = what the column counts, shown on hover (optional).
+// The arrow is kept on the same line as the label's last word, so a heading that wraps ("Avg / occupied ↕")
+// never leaves the arrow on a line of its own or beside a two-line block.
+function SortHeader({ label, sortKey, sort, onSort, className, help }) {
+  const active = sort.key === sortKey;
+  const Arrow = !active ? ArrowUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown;
+  const words = label.split(" ");
+  const lastWord = words.pop();
+  return (
+    <th className={className} title={help} aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
+      <button type="button" className={`occ-sort${active ? " is-active" : ""}`} onClick={() => onSort(sortKey)}
+        title={help ? undefined : `Sort by ${label.toLowerCase()}`}>
+        {words.length > 0 && `${words.join(" ")} `}
+        <span className="occ-sort__end">{lastWord}<Arrow size={11} strokeWidth={2.5} aria-hidden="true" /></span>
+      </button>
+    </th>
+  );
+}
+
+// Sorts items by sort = { key, dir: "asc" | "desc" } using valueOf[key](item); empty values last whichever way;
+// no key = the order the API sent
+function sortItems(items, sort, valueOf) {
+  if (!sort.key) return items;
+  const getValue = valueOf[sort.key];
+  const sign = sort.dir === "asc" ? 1 : -1;
+  return [...items].sort((a, b) => {
+    const x = getValue(a);
+    const y = getValue(b);
+    if (x == null && y == null) return 0;
+    if (x == null) return 1;
+    if (y == null) return -1;
+    if (typeof x === "string") return x.localeCompare(y) * sign;
+    return (x - y) * sign;
+  });
+}
+
+// Same column: ascending → descending → not sorted; a new column starts ascending
+const nextSort = (old, key) => {
+  if (old.key !== key) return { key, dir: "asc" };
+  if (old.dir === "asc") return { key, dir: "desc" };
+  return { key: null, dir: "asc" };
+};
+
+// ---- Export: one line per home, then the portfolio total, with every column of the table ----
+// 96.0412 → 96.0, nothing → "" (an empty cell)
+const oneDecimal = (value) => (value == null ? "" : Math.round(value * 10) / 10);
+
+// The export's columns, in order: [heading, (line) => value]. line = { name, rating, figures }
+// The headings say when each figure is measured, like the table's group notes.
+const EXPORT_COLUMNS = [
+  ["Care home", (line) => line.name],
+  ["CQC rating", (line) => line.rating],
+  ["CQC beds", (line) => line.figures.cqc_bed_count],
+  ["Avg occupied", (line) => oneDecimal(line.figures.occupancy)],
+  ["Occupancy %", (line) => oneDecimal(line.figures.occupancy_rate)],
+  ["Available beds", (line) => oneDecimal(line.figures.available_beds)],
+  ["Budgeted occ.", (line) => line.figures.beds_budget],
+  ["Budget variance %", (line) => oneDecimal(line.figures.budget_variance)],
+  ["Admissions", (line) => line.figures.new_admission],
+  ["Discharges", (line) => line.figures.recent_discharge],
+  ["Net change", (line) => line.figures.net_movement],
+  ["Deaths", (line) => line.figures.recent_deaths],
+  ["Hospital admission (current)", (line) => line.figures.hospital_admission],
+  ["All suspended (current)", (line) => line.figures.suspended_profiles],
+];
 
 // A count cell: zero is shown faded, so the numbers that matter stand out
 function Count({ value, className = "" }) {
@@ -202,12 +285,28 @@ export default function HomeKpiTable({ month, onMonthChange, result }) {
   const year = month.slice(0, 4);
   const monthNumber = month.slice(5, 7);
 
+  const [sort, setSort] = useState({ key: null, dir: "asc" });   // the column the homes are sorted by
+  const onSort = (key) => setSort((old) => nextSort(old, key));
+  // The homes in the picked order; the portfolio total stays underneath, unsorted
+  const homes = useMemo(() => sortItems(result.data || [], sort, SORT_VALUES), [result.data, sort]);
+
   const onMonth = (value) => onMonthChange(`${year}-${value}`);
 
   // A new year: keep the same month, unless it would be in the future (then use this month)
   const onYear = (value) => {
     const wanted = `${value}-${monthNumber}`;
     onMonthChange(wanted > thisMonth() ? thisMonth() : wanted);   // "YYYY-MM" text sorts like a date
+  };
+
+  // Saves the month's homes in the order shown (and the portfolio total last) as care-home-summary-2026-10.csv
+  const onExport = () => {
+    const lines = homes.map((home) => ({
+      name: home.care_home_name || home.home_unique_id,
+      rating: ratingText(home.cqc_rating),
+      figures: home,
+    }));
+    if (result.total) lines.push({ name: "Portfolio total", rating: "", figures: result.total });
+    downloadCsv(`care-home-summary-${month}.csv`, EXPORT_COLUMNS, lines);
   };
 
   let content;
@@ -237,15 +336,16 @@ export default function HomeKpiTable({ month, onMonthChange, result }) {
             ))}
           </tr>
           <tr className="occ-sub-row">
-            <th>Name</th>
-            <th>CQC rating</th>
+            <SortHeader label="Name" sortKey="name" sort={sort} onSort={onSort} />
+            <SortHeader label="CQC rating" sortKey="rating" sort={sort} onSort={onSort} />
             {GROUPS.flatMap((group) => group.columns.map(([key, title, help], index) => (
-              <th key={key} className={`num ${index === 0 ? "grp" : ""}`} title={help}>{title}</th>
+              <SortHeader key={key} label={title} sortKey={key} sort={sort} onSort={onSort}
+                className={`num ${index === 0 ? "grp" : ""}`} help={help} />
             )))}
           </tr>
         </thead>
         <tbody>
-          {result.data.map((home) => (
+          {homes.map((home) => (
             <tr key={home.home_unique_id}>
               <td className="occ-name">{home.care_home_name || home.home_unique_id}</td>
               <td>
@@ -277,6 +377,13 @@ export default function HomeKpiTable({ month, onMonthChange, result }) {
         <div>
           <h2 className="occ-title"><Building2 size={16} aria-hidden="true" /> Care home summary</h2>
           <p>{monthTitle(month)} · average daily occupancy, movement and deaths within the month, and who is suspended now</p>
+        </div>
+        <div className="occ-head-actions">
+          <button type="button" className="occ-export" onClick={onExport}
+            disabled={result.loading || Boolean(result.error) || !result.data?.length}
+            title={`Download the ${monthTitle(month)} summary as a CSV file (opens in Excel)`}>
+            <Download size={14} strokeWidth={2.25} aria-hidden="true" />Export
+          </button>
         </div>
       </div>
 
