@@ -55,10 +55,10 @@ import "../css/Wounds.css";
 import "../css/Accidents.css";  // the Repeat wounds card (.ac-rf) and its Export button (.ac-export), shared with Accidents
 
 // Starts on the last 6 months and all care homes, like the Occupancy page.
-const DEFAULT_FILTERS = startingFilters("6");
+const DEFAULT_FILTERS = startingFilters("3");
 
 // The "Date range" choices: last 1, 3 or 6 months, or a custom From / To range.
-const RANGE_CHOICES = ["1", "3", "6", "custom"];
+const RANGE_CHOICES = ["today", "yesterday", "week", "1", "3", "6", "custom"];
 
 // The tabs under the KPI cards. The overview holds everything built so far; the other two show what is coming.
 const WOUND_TABS = [

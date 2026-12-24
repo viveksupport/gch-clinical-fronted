@@ -14,6 +14,7 @@ import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Home, LogIn, Search, ShieldAlert } from "lucide-react";
 import Dropdown from "../other/Dropdown";
 import { antibioticsText, courseDays, daysFromToday, fullName, initials, niceDate, niceDays, reviewNote } from "./infectionFields";
+import InfectionDrawer from "./InfectionDrawer";
 import "../../css/FilterBar.css";   // the Dropdown's look (its rules also apply under .dd-host)
 
 const PAGE_SIZE = 50;
@@ -167,6 +168,7 @@ export default function InfectionTable({ infections }) {
   const [sort, setSort] = useState({ key: null, dir: "asc" });   // the column the list is sorted by
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
+  const [selected, setSelected] = useState(null);   // the infection whose record drawer is open
 
   const rows = useMemo(() => infections.map((infection) => ({ infection, text: searchText(infection) })), [infections]);
 
@@ -307,7 +309,10 @@ export default function InfectionTable({ infections }) {
           </thead>
           <tbody>
             {shown.map(({ infection }) => (
-              <tr key={infection.care_plan_id}>
+              <tr key={infection.care_plan_id} className="wd-row" tabIndex={0} role="button"
+                aria-label={`Open record for ${fullName(infection)}`}
+                onClick={() => setSelected(infection)}
+                onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelected(infection); } }}>
                 {/* Resident: initials, name, and their care home underneath */}
                 <td className="occ-left wd-sticky">
                   <div className="wd-person">
@@ -348,6 +353,8 @@ export default function InfectionTable({ infections }) {
           </tbody>
         </table>
       </div>
+
+      <InfectionDrawer infection={selected} onClose={() => setSelected(null)} />
 
       {pageCount > 1 && (
         <div className="occ-pager">

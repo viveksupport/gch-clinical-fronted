@@ -1,5 +1,5 @@
 // FilterBar.jsx
-// The row of filters under the page header: date range, from month, to month and care homes.
+// The row of filters under the page header: date range, from/to date (custom) and care homes.
 // It is the same filter bar as the marketing app's pages (without the monthly target), so they look and work the same.
 //
 // The filter bar does not keep the filters itself. It shows the values it is given,
@@ -11,9 +11,9 @@
 //   defaultFilters = the filters the page started with (to know whether anything has been changed)
 //   updateFilters  = call with the filters to change, for example updateFilters({ homeIds: ["A-1"] })
 //   onReset        = call to put every filter back to how it started
-//   firstMonth     = (optional) the earliest month in the From / To lists, for example "2016-01" (default: the last 36 months)
+//   firstMonth     = (optional) the earliest month a custom date can go back to, for example "2016-01" (default: no floor)
 //   rangeChoices   = (optional) only these "Date range" choices, for example ["1", "3", "6", "custom"].
-//                    Without "custom" in the list, the From / To month boxes are hidden.
+//                    Without "custom" in the list, the From / To date boxes are hidden.
 //
 // Use:
 //   import FilterBar from "../components/other/FilterBar";
@@ -23,8 +23,9 @@
 
 import Icon from "./FilterIcon";
 import Dropdown from "./Dropdown";
+import DateRangePicker from "./DateRangePicker";
 import MultiDropdown from "./MultiDropdown";
-import { firstDayOfMonth, lastDayOfMonth, monthKeyOf, monthOptions, presetDates, presetOptions } from "../../utils/filterDates";
+import { presetDates, presetOptions, today } from "../../utils/filterDates";
 import "../../css/FilterBar.css";
 
 // ---- The component ----
@@ -33,14 +34,15 @@ export default function FilterBar({ filters, homes, defaultFilters, updateFilter
   const homeOptions = homes.map((home) => [home.id, home.name]);
   const selectedCount = filters.homeIds.length > 0 ? filters.homeIds.length : homes.length;   // [] means every home
 
-  const fromMonth = monthKeyOf(filters.startDate);
-  const toMonth = monthKeyOf(filters.endDate);
+  const todayText = today();                               // no date can be picked later than today
+  const firstDate = firstMonth ? firstMonth + "-01" : undefined;   // earliest pickable date, if a floor was given
 
-  // A From or To month was picked. If From is after To, they are swapped; the range becomes "Custom".
-  const setMonths = (monthA, monthB) => {
-    const earlier = monthA <= monthB ? monthA : monthB;
-    const later = monthA <= monthB ? monthB : monthA;
-    updateFilters({ startDate: firstDayOfMonth(earlier), endDate: lastDayOfMonth(later), preset: "custom" });
+  // A From or To date was picked. If From is after To, they are swapped; the range becomes "Custom".
+  const setDates = (dateA, dateB) => {
+    if (!dateA || !dateB) return;                          // a box was cleared: wait for a real date
+    const start = dateA <= dateB ? dateA : dateB;          // "YYYY-MM-DD" text sorts like a date
+    const end = dateA <= dateB ? dateB : dateA;
+    updateFilters({ startDate: start, endDate: end, preset: "custom" });
   };
 
   // A "Date range" choice was picked: set its dates too ("Custom" keeps the dates as they are).
@@ -62,13 +64,10 @@ export default function FilterBar({ filters, homes, defaultFilters, updateFilter
           <Dropdown className="pill" icon="calendar" label="Date range" value={filters.preset} active={filters.preset !== defaultFilters.preset}
             options={presetOptions(rangeChoices)} onChange={choosePreset} />
 
-          {/* From month – To month */}
+          {/* Custom range: one pill that opens a start + end date panel */}
           {(!rangeChoices || rangeChoices.includes("custom")) && (
-            <span className="frange">
-              <Dropdown className="pill" label="From month" value={fromMonth} active={filters.preset === "custom"} options={monthOptions(firstMonth)} onChange={(monthKey) => setMonths(monthKey, toMonth)} />
-              <span>–</span>
-              <Dropdown className="pill" label="To month" value={toMonth} active={filters.preset === "custom"} options={monthOptions(firstMonth)} onChange={(monthKey) => setMonths(fromMonth, monthKey)} />
-            </span>
+            <DateRangePicker startDate={filters.startDate} endDate={filters.endDate} onChange={setDates}
+              active={filters.preset === "custom"} min={firstDate} max={todayText} />
           )}
 
           {/* Care homes: tick one, several, or "All care homes" */}

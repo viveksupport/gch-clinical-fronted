@@ -38,10 +38,10 @@ import { useMovement } from "../hooks/useMovement";
 import "../css/Occupancy.css";
 
 // Starts on the last 6 months and all care homes, like the marketing pages.
-const DEFAULT_FILTERS = startingFilters("6");
+const DEFAULT_FILTERS = startingFilters("3");
 
-// The "Date range" choices on this page: last 1, 3 or 6 months, or a custom From / To range.
-const RANGE_CHOICES = ["1", "3", "6", "custom"];
+// The "Date range" choices on this page: today, yesterday, this week, last 1 / 3 / 6 months, or a custom range.
+const RANGE_CHOICES = ["today", "yesterday", "week", "1", "3", "6", "custom"];
 
 export default function Occupancy() {
   // ---- 1. The filters ----

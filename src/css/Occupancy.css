@@ -935,3 +935,138 @@
 .occ-home-table:not(.occ-compare) .occ-col-deaths     { width: 92px; }
 .occ-home-table:not(.occ-compare) .occ-col-hospital   { width: 156px; }
 .occ-home-table:not(.occ-compare) .occ-col-suspended  { width: 126px; }
+
+/* ---------- clickable service user rows (ServiceUserTable.jsx) ---------- */
+.occ-su-table tbody tr.occ-su-row { cursor: pointer; transition: background 0.1s; }
+.occ-su-table tbody tr.occ-su-row:hover { background: color-mix(in oklab, var(--primary) 5%, var(--card)); }
+.occ-su-table tbody tr.occ-su-row:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+
+/* ---------- service user record drawer (ServiceUserDrawer.jsx) ----------
+   Matches the accident / incident record drawers: a status bar down the left edge,
+   a 4-column meta strip, numbered sections, and an audit footer. */
+.su-drawer-host { position: fixed; inset: 0; z-index: 1000; }
+.su-drawer__backdrop {
+  position: absolute; inset: 0;
+  background: oklch(0.2 0.03 235 / 35%);
+  animation: sud-fade 0.18s ease;
+}
+.su-drawer {
+  --good: oklch(0.52 0.13 160);
+  --warn: oklch(0.66 0.15 65);
+  --bad: var(--destructive);
+  position: absolute; top: 0; right: 0; bottom: 0;
+  display: flex; flex-direction: column;
+  width: min(540px, 100vw);
+  background: var(--card);
+  box-shadow: -18px 0 40px -24px oklch(0.2 0.03 235 / 45%);
+  color: var(--foreground);
+  animation: sud-slide 0.22s ease;
+}
+@keyframes sud-slide { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@keyframes sud-fade  { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .su-drawer, .su-drawer__backdrop { animation: none; } }
+
+/* the status colour of this record: a bar down the left edge */
+.sud { --sev: var(--primary); border-left: 4px solid var(--sev); }
+.sud--open  { --sev: var(--primary); }
+.sud--susp  { --sev: var(--warn); }
+.sud--closed { --sev: var(--muted-foreground); }
+
+/* ---- header ---- */
+.sud-head { padding: 16px 22px 0; background: color-mix(in oklab, var(--primary) 4%, var(--card)); border-bottom: 1px solid var(--border); }
+.sud-head__top { display: flex; align-items: center; justify-content: space-between; }
+.sud-kicker {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 0.66rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--primary);
+}
+.sud-close {
+  display: inline-grid; place-items: center; width: 32px; height: 32px;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--card);
+  color: var(--muted-foreground); cursor: pointer;
+}
+.sud-close:hover { color: var(--foreground); background: var(--secondary); }
+.sud-close:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+.sud-patient { display: flex; align-items: center; gap: 12px; margin: 12px 0 14px; }
+.sud-avatar {
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+  font-size: 0.8rem; font-weight: 700; color: var(--primary);
+  background: color-mix(in oklab, var(--primary) 12%, var(--card));
+  border: 1px solid color-mix(in oklab, var(--primary) 25%, var(--card));
+}
+.sud-avatar--susp   { color: var(--warn); background: color-mix(in oklab, var(--warn) 14%, var(--card)); border-color: color-mix(in oklab, var(--warn) 30%, var(--card)); }
+.sud-avatar--closed { color: var(--muted-foreground); background: color-mix(in oklab, var(--muted-foreground) 12%, var(--card)); border-color: color-mix(in oklab, var(--muted-foreground) 25%, var(--card)); }
+.sud-patient__id { min-width: 0; }
+.sud-patient h2 { margin: 0; font-family: var(--font-display); font-size: 1.15rem; font-weight: 600; line-height: 1.2; }
+.sud-patient p { margin: 2px 0 0; font-size: 0.76rem; color: var(--muted-foreground); }
+
+.sud-meta {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 -22px;
+  border-top: 1px solid var(--border);
+}
+.sud-meta > div { padding: 9px 22px 11px; border-left: 1px solid var(--border); }
+.sud-meta > div:first-child { border-left: 0; }
+.sud-meta dt { font-size: 0.6rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted-foreground); }
+.sud-meta dd { margin: 3px 0 0; font-size: 0.8rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sud-mono { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 0.74rem !important; letter-spacing: 0.03em; }
+
+/* status / state badge (file status, suspension) */
+.sud-sev {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 4px;
+  font-size: 0.72rem; font-weight: 700; color: var(--tone, var(--sev));
+  background: color-mix(in oklab, var(--tone, var(--sev)) 10%, var(--card));
+  border: 1px solid color-mix(in oklab, var(--tone, var(--sev)) 30%, var(--card));
+}
+.sud-sev--open   { --tone: var(--primary); }
+.sud-sev--closed { --tone: var(--muted-foreground); }
+.sud-sev--susp   { --tone: var(--warn); }
+.sud-sev--active { --tone: var(--good); }
+
+/* ---- body ---- */
+.sud-body { flex: 1; overflow-y: auto; padding: 4px 22px 20px; }
+
+/* alerts: what needs attention, in a tinted edged box */
+.sud-alerts {
+  list-style: none; margin: 16px 0 4px; padding: 10px 14px;
+  border: 1px solid color-mix(in oklab, var(--tone) 30%, var(--card));
+  border-left: 3px solid var(--tone); border-radius: 6px;
+  background: color-mix(in oklab, var(--tone) 6%, var(--card));
+}
+.sud-alerts--warn  { --tone: var(--warn); }
+.sud-alerts--muted { --tone: var(--muted-foreground); }
+.sud-alerts li { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 0.78rem; font-weight: 600; color: var(--tone); }
+
+/* numbered sections, like the parts of the incident form */
+.sud-sec { padding: 16px 0 6px; border-bottom: 1px solid var(--border); }
+.sud-sec:last-child { border-bottom: 0; }
+.sud-sec h3 {
+  display: flex; align-items: center; gap: 9px; margin: 0 0 8px;
+  font-size: 0.7rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--foreground);
+}
+.sud-sec__no {
+  display: inline-grid; place-items: center; width: 19px; height: 19px; border-radius: 4px;
+  font-size: 0.64rem; letter-spacing: 0; color: var(--card); background: var(--primary);
+}
+.sud-sec dl { margin: 0; }
+
+/* label / value rows with hairlines between them */
+.sud-row {
+  display: grid; grid-template-columns: 42% 1fr; gap: 12px; align-items: baseline;
+  padding: 8px 0; border-top: 1px dashed color-mix(in oklab, var(--border) 85%, transparent);
+}
+.sud-row:first-child { border-top: 0; }
+.sud-row dt { font-size: 0.76rem; color: var(--muted-foreground); }
+.sud-row dd { margin: 0; font-size: 0.8rem; text-align: right; overflow-wrap: anywhere; }
+.sud-val { font-weight: 600; color: var(--foreground); }
+.sud-val--flag { color: var(--primary); }
+.sud-nd { font-size: 0.74rem; font-style: italic; color: color-mix(in oklab, var(--muted-foreground) 75%, var(--card)); }
+
+/* ---- footer: the record's audit line ---- */
+.sud-foot {
+  display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 10px 22px;
+  font-size: 0.68rem; color: var(--muted-foreground);
+  border-top: 1px solid var(--border); background: color-mix(in oklab, var(--secondary) 45%, var(--card));
+}
+.sud-foot strong { font-weight: 600; color: var(--foreground); }
+
+@media (max-width: 520px) { .sud-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

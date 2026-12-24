@@ -51,45 +51,56 @@ export function lastDayOfMonth(monthKey) {
   return lastDay > today ? today : lastDay;                   // "YYYY-MM-DD" text sorts like a date
 }
 
+// Today as "YYYY-MM-DD".
+export function today() {
+  return toDateText(new Date());
+}
+
+// A day before or after today.   takes: -1   returns: yesterday's date
+function dayOffset(days) {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return toDateText(date);
+}
+
+// This week so far: Monday of this week up to today (UK weeks start Monday).
+function thisWeekRange() {
+  const now = new Date();
+  const weekday = now.getDay();                           // 0 = Sun, 1 = Mon ... 6 = Sat
+  const backToMonday = weekday === 0 ? 6 : weekday - 1;   // Sunday is the week's last day, so 6 days back
+  const monday = new Date(now);
+  monday.setDate(now.getDate() - backToMonday);
+  return { startDate: toDateText(monday), endDate: today() };
+}
+
 // The last few months, including this one: from the 1st of the first month to today.
 function lastMonths(count) {
   const thisMonth = monthKeyOf(toDateText(new Date()));
   return { startDate: firstDayOfMonth(addMonths(thisMonth, -(count - 1))), endDate: toDateText(new Date()) };
 }
 
-// A financial year (April to March).   takes: 0 = this one, 1 = the one before
-function financialYear(yearsAgo) {
-  const now = new Date();
-  const currentStartYear = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;   // month 3 = April
-  const startYear = currentStartYear - yearsAgo;
-  const firstMonthKey = `${startYear}-04`;
-  return {
-    label: `FY ${startYear}/${twoDigits((startYear + 1) % 100)}`,
-    startDate: firstDayOfMonth(firstMonthKey),
-    endDate: lastDayOfMonth(addMonths(firstMonthKey, 11)),
-  };
-}
-
 // The "Date range" choices, as [value, text shown].
 export function presetOptions(rangeChoices) {
-  if (rangeChoices) {
-    return rangeChoices.map((choice) => [choice, choice === "custom" ? "Custom" : choice === "1" ? "Last 1 month" : `Last ${choice} months`]);
-  }
-  return [
-    ["6", "Last 6 months"],
-    ["12", "Last 12 months"],
-    ["24", "Last 24 months"],
-    ["fy0", financialYear(0).label],
-    ["fy1", financialYear(1).label],
-    ["custom", "Custom"],
-  ];
+  // The text shown for any one choice (works whether or not the list is limited).
+  const labelOf = (choice) => {
+    if (choice === "today") return "Today";
+    if (choice === "yesterday") return "Yesterday";
+    if (choice === "week") return "This week";
+    if (choice === "custom") return "Custom";
+    if (choice === "1") return "Last 1 month";
+    return `Last ${choice} months`;                  // "6" -> "Last 6 months"
+  };
+  // The default list (pages that pass no rangeChoices are unchanged); "today/yesterday/week" are opt-in per page.
+  const all = ["6", "12", "24", "custom"];
+  return (rangeChoices || all).map((choice) => [choice, labelOf(choice)]);
 }
 
 // The start and end date of a "Date range" choice, counted from today ("custom" has none: null).
 export function presetDates(preset) {
   if (/^\d+$/.test(preset)) return lastMonths(Number(preset));
-  if (preset === "fy0") return financialYear(0);
-  if (preset === "fy1") return financialYear(1);
+  if (preset === "today") return { startDate: today(), endDate: today() };
+  if (preset === "yesterday") return { startDate: dayOffset(-1), endDate: dayOffset(-1) };
+  if (preset === "week") return thisWeekRange();
   return null;
 }
 

@@ -45,7 +45,7 @@ import "../css/Incidents.css";
 const DEFAULT_FILTERS = startingFilters("3");
 
 // The "Date range" choices: last 1, 3 or 6 months, or a custom From / To range.
-const RANGE_CHOICES = ["1", "3", "6", "custom"];
+const RANGE_CHOICES = ["today", "yesterday", "week", "1", "3", "6", "custom"];
 
 // The breakdowns' tabs: which incident_multidata list each one shows, and which field is its columns
 const homeName = (row) => row.home_name;

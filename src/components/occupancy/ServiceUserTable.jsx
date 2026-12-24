@@ -15,6 +15,7 @@
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, CircleCheck, CirclePause, Download, Search } from "lucide-react";
 import Dropdown from "../other/Dropdown";
+import ServiceUserDrawer from "./ServiceUserDrawer";
 import { downloadCsv } from "../accidents/accidentFields";
 import "../../css/FilterBar.css";   // the Dropdown's look (its rules also apply under .dd-host)
 
@@ -179,6 +180,7 @@ export default function ServiceUserTable({ users, startDate, endDate }) {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const [sort, setSort] = useState({ key: null, dir: "asc" });   // the column the list is sorted by
+  const [selected, setSelected] = useState(null);   // the service user whose record drawer is open
 
   // The period's last day, never after today (the API counts the same way)
   const lastDay = endDate && endDate < todayText() ? endDate : todayText();
@@ -320,7 +322,10 @@ export default function ServiceUserTable({ users, startDate, endDate }) {
           </thead>
           <tbody>
             {shown.map(({ user }) => (
-              <tr key={user.user_id}>
+              <tr key={user.user_id} className="occ-su-row" tabIndex={0} role="button"
+                aria-label={`Open record for ${fullName(user)}`}
+                onClick={() => setSelected(user)}
+                onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelected(user); } }}>
                 <td className="occ-name occ-left">{fullName(user)}</td>
                 <td>{user.care_home_name || "—"}</td>
                 <td>
@@ -366,6 +371,9 @@ export default function ServiceUserTable({ users, startDate, endDate }) {
           <button type="button" onClick={() => setPage(currentPage + 1)} disabled={currentPage >= pageCount - 1} aria-label="Next page"><ChevronRight size={16} /></button>
         </div>
       )}
+
+      {/* the record drawer for the clicked service user */}
+      <ServiceUserDrawer user={selected} onClose={() => setSelected(null)} />
     </section>
   );
 }

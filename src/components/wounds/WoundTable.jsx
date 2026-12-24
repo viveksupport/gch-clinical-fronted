@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import Dropdown from "../other/Dropdown";
 import { daysFromToday, fullName, initials, niceDate, niceDuration, progressionTone, reviewNote, waterlowBand } from "./woundFields";
+import WoundDrawer from "./WoundDrawer";
 import "../../css/FilterBar.css";   // the Dropdown's look (its rules also apply under .dd-host)
 
 const PAGE_SIZE = 50;
@@ -261,6 +262,7 @@ export default function WoundTable({ wounds, kpi, actions, resident, onClearResi
   // starts with the picked resident's name: the list is drawn again (on another tab) while a name is picked
   const [search, setSearch] = useState(resident ? resident.name : "");
   const [page, setPage] = useState(0);
+  const [selected, setSelected] = useState(null);   // the wound whose record drawer is open
 
   // A new pick in Repeat wounds: put the name in the search box and go to page 1. When the pick is cleared
   // (same name clicked again, or Reset), empty the box, but only if it still holds that name: when the pick was
@@ -462,7 +464,10 @@ export default function WoundTable({ wounds, kpi, actions, resident, onClearResi
           </thead>
           <tbody>
             {shown.map(({ wound }) => (
-              <tr key={wound.care_plan_id}>
+              <tr key={wound.care_plan_id} className="wd-row" tabIndex={0} role="button"
+                aria-label={`Open record for ${fullName(wound)}`}
+                onClick={() => setSelected(wound)}
+                onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelected(wound); } }}>
                 {/* Resident: initials, name, and their care home underneath */}
                 <td className="occ-left wd-sticky">
                   <div className="wd-person">
@@ -509,6 +514,8 @@ export default function WoundTable({ wounds, kpi, actions, resident, onClearResi
           </tbody>
         </table>
       </div>
+
+      <WoundDrawer wound={selected} onClose={() => setSelected(null)} />
 
       {pageCount > 1 && (
         <div className="occ-pager">
