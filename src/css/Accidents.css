@@ -46,6 +46,10 @@
 .ac-open { border: 0; font: inherit; font-size: 0.7rem; cursor: pointer; transition: box-shadow 0.15s ease; }
 .ac-open:hover { box-shadow: 0 0 0 2px color-mix(in oklab, var(--tone) 35%, transparent); }
 .ac-open:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+/* a whole list row opens the details panel */
+.ac-row { cursor: pointer; }
+.ac-row:hover td { background: color-mix(in oklab, var(--primary) 4%, var(--card)); }
+.ac-row:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
 .ac-row--open td { background: color-mix(in oklab, var(--primary) 6%, var(--card)); }
 
 /* ---------- Details panel (AccidentDrawer.jsx): a clinical incident record, slides in from the right ---------- */

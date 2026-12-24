@@ -5,7 +5,7 @@
 // a search box and pages of PAGE_SIZE rows.
 // Click a column heading to sort by it (first click: A–Z / lowest first, second: Z–A / highest first,
 // third: back to the API's order); empty values always go last.
-// Click a row's Injury to open IncidentDrawer: every detail of that incident in a panel on the right.
+// Click a row to open IncidentDrawer: every detail of that incident in a panel on the right.
 // Export (right of the search box) saves the rows the filters, search and sort show, every page, as a .csv file for Excel.
 //
 // Props:
@@ -155,14 +155,13 @@ function YesNo({ value, bad }) {
   return <span className={`ac-yn ${bad ? "ac-yn--bad" : "ac-yn--yes"}`}>Yes</span>;
 }
 
-// Injury: a coloured pill, worst = red. It is a button: clicking it opens the details panel.
-function Injury({ value, onOpen }) {
+// Injury: a coloured pill, worst = red. (The whole row opens the details panel.)
+function Injury({ value }) {
   const injury = value || "unknown";
   return (
-    <button type="button" className={`wd-status ac-injury--${injury} ac-open`} onClick={onOpen}
-      title="Show full details">
+    <span className={`wd-status ac-injury--${injury}`} title={niceLabel(injury)}>
       <i aria-hidden="true" />{niceLabel(injury)}
-    </button>
+    </span>
   );
 }
 
@@ -334,7 +333,10 @@ export default function IncidentTable({ incidents, resident, onClearResident }) 
           </thead>
           <tbody>
             {shown.map(({ incident }) => (
-              <tr key={incident.incident_id} className={selected?.incident_id === incident.incident_id ? "ac-row--open" : undefined}>
+              <tr key={incident.incident_id} className={`ac-row${selected?.incident_id === incident.incident_id ? " ac-row--open" : ""}`}
+                tabIndex={0} role="button" aria-label={`Open record for ${fullName(incident)}`}
+                onClick={() => setSelected(incident)}
+                onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelected(incident); } }}>
                 {/* Resident: initials, name, and their care home underneath */}
                 <td className="occ-left wd-sticky">
                   <div className="wd-person">
@@ -352,7 +354,7 @@ export default function IncidentTable({ incidents, resident, onClearResident }) 
                 <td className="occ-left"><IncidentType value={incident.incident_type} /></td>
                 <td>{niceLabel(incident.incident_location)}</td>
                 <td>{incident.involved?.length ? niceInvolved(incident.involved) : <span className="wd-muted">—</span>}</td>
-                <td><Injury value={incident.injury} onOpen={() => setSelected(incident)} /></td>
+                <td><Injury value={incident.injury} /></td>
                 <td className="wd-next"><EmergencyCall value={incident.emergency_call} /></td>
                 <td><YesNo value={incident.hospital_transfer} bad /></td>
                 <td className="wd-next"><YesNo value={incident.police_informed} bad /></td>
