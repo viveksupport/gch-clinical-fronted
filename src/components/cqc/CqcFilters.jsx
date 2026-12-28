@@ -75,7 +75,7 @@ export default function CqcFilters({ homes, filters, counts, shownCount, onChang
 
         <div className="fmeta">
           <span><strong>{niceNumber(shownCount)}</strong> of {niceNumber(homes.length)} homes</span>
-          <button type="button" className="freset" onClick={onReset} disabled={isDefault}
+          <button type="button" className="freset" data-track="filter_reset" onClick={onReset} disabled={isDefault}
             aria-label="Reset filters" title="Reset filters">
             <Icon name="reset" size={16} />
           </button>

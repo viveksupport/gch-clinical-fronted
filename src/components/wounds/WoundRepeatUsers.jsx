@@ -51,7 +51,7 @@ export default function WoundRepeatUsers({ residents, periodText, loading, error
             <span className={`ac-rf__rank${rank <= 3 ? " ac-rf__rank--top" : ""}`}>{rank}</span>
             <span className="ac-rf__avatar" aria-hidden="true">{initials(resident)}</span>
             {/* the name and home: a button that puts this resident's name in the wound list's search */}
-            <button type="button" className="ac-rf__who" onClick={() => onSelect?.(resident)} aria-pressed={isSelected}
+            <button type="button" className="ac-rf__who" data-track="select_resident" onClick={() => onSelect?.(resident)} aria-pressed={isSelected}
               title={isSelected ? "Show every resident in the wound list" : `Show only ${fullName(resident)}'s wounds in the list`}>
               <b>{fullName(resident)}</b>
               <small>{resident.care_home_name ?? resident.home_unique_id}</small>
@@ -77,7 +77,7 @@ export default function WoundRepeatUsers({ residents, periodText, loading, error
               <span>Showing top <b>{residents.length}</b> <small>residents</small></span>
             </div>
           )}
-          <AccidentExportButton onExport={onExport} disabled={!canExport}
+          <AccidentExportButton name="repeat_wounds" onExport={onExport} disabled={!canExport}
             title="Download the repeat wounds as a CSV file (opens in Excel)" />
         </div>
       </div>

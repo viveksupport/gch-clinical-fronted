@@ -3,7 +3,7 @@
 // are built from it, so adding a page here adds its link AND its address in one go.
 //
 // Each item:
-//   key    unique name
+//   key    unique name, lower case with underscores (click tracking stores it as the page: utils/tracker.js)
 //   path   the URL the page lives at
 //   label  the text in the sidebar (also the "... is coming soon" title)
 //   icon   a key from components/other/Icon.jsx
@@ -35,16 +35,24 @@ export const NAV_GROUPS = [
     items: [
       { key: "smoking", path: "/smoking-assessment", label: "Smoking Assessment", icon: "smoking" },
       { key: "behaviour", path: "/behaviour-assessment", label: "Behaviour Assessment", icon: "behaviour" },
-      { key: "fallsRisk", path: "/falls-risk-assessment", label: "Falls Risk Assessment", icon: "fallsRisk" },
+      { key: "falls_risk", path: "/falls-risk-assessment", label: "Falls Risk Assessment", icon: "fallsRisk" },
     ],
   },
   {
     label: "Reports",
     items: [
-      { key: "fallsReport", path: "/falls-report-analysis", label: "Falls Report Analysis", icon: "fallsReport" },
+      { key: "falls_report", path: "/falls-report-analysis", label: "Falls Report Analysis", icon: "fallsReport" },
     ],
   },
 ];
 
 // The first page in the list: where users land after signing in.
 export const HOME_PATH = NAV_GROUPS[0].items[0].path;
+
+const ALL_ITEMS = NAV_GROUPS.flatMap((group) => group.items);
+
+// The page at this URL: { key: "wound", label: "Wound Summary", ... }, or null when it is not a sidebar page.
+// Click tracking (utils/tracker.js) uses the key to say which page a click was on.
+export function pageFor(pathname) {
+  return ALL_ITEMS.find((item) => item.path === pathname) ?? null;
+}

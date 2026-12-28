@@ -139,14 +139,14 @@ export default function WoundHomeKpiTable({ homes, total, periodText, loading, e
           <tr className="occ-sub-row">
             <th className="wd-name-col" aria-sort={ariaSort("name")}>
               <button type="button" className={`wd-sort${sort.key === "name" ? " is-active" : ""}`}
-                onClick={() => onSort("name")} title="Sort by care home name">
+                data-track="sort_name" onClick={() => onSort("name")} title="Sort by care home name">
                 Name<SortArrow active={sort.key === "name"} dir={sort.dir} />
               </button>
             </th>
             {GROUPS.flatMap((group) => group.columns.map(([field, title, hint, help], index) => (
               <th key={field} className={`num ${index === 0 ? "grp" : ""}`} title={help} aria-sort={ariaSort(field)}>
                 <button type="button" className={`wd-sort wd-sort--stack${sort.key === field ? " is-active" : ""}`}
-                  onClick={() => onSort(field)}>
+                  data-track={`sort_${field}`} onClick={() => onSort(field)}>
                   <span className="wd-col__title">{title}<SortArrow active={sort.key === field} dir={sort.dir} /></span>
                   <span className="wd-col__hint">{hint}</span>
                 </button>

@@ -113,7 +113,7 @@ function csvCell(value) {
 }
 
 // Saves rows as a .csv file the browser downloads. columns = [["Header", (row) => value], ...].
-// The ﻿ at the start tells Excel the file is UTF-8, so names like "Zoë" show correctly.
+// The byte-order mark (\uFEFF) at the start tells Excel the file is UTF-8, so names like "Zoë" show correctly.
 export function downloadCsv(fileName, columns, rows) {
   const lines = [
     columns.map(([header]) => csvCell(header)).join(","),

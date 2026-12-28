@@ -160,14 +160,14 @@ export default function AccidentCrossTab({ title, subtitle, icon: Icon, rowHeadi
             <h2 className="occ-title">{Icon && <Icon size={16} aria-hidden="true" />} {title}</h2>
             <p>{subtitle}</p>
           </div>
-          <AccidentExportButton onExport={onExport} disabled={!canExport}
+          <AccidentExportButton name="cross_tab" onExport={onExport} disabled={!canExport}
             title={`Download the ${view.label.toLowerCase()} table as a CSV file (opens in Excel)`} />
         </div>
         <div className="ac-xt__tools">
           <div className="ac-xt__tabs" role="group" aria-label={`${title}: show`} ref={tabsRef}>
             {views.map((v) => (
               <button key={v.key} type="button" className={v.key === view.key ? "is-on" : undefined}
-                aria-pressed={v.key === view.key} onClick={() => setViewKey(v.key)}>{v.label}</button>
+                aria-pressed={v.key === view.key} data-track={`view_${v.key}`} onClick={() => setViewKey(v.key)}>{v.label}</button>
             ))}
             <span className="ac-xt__ink" ref={inkRef} aria-hidden="true" />
           </div>

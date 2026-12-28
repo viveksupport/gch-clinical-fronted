@@ -95,13 +95,13 @@ export default function InfectionTypeHeatmap({ types, homes, periodText, loading
             <th className="in-heat__home">Care home</th>
             {columns.map((c) => (
               <th key={c.key} className={`${columnClass(c)}${sort.key === c.key ? " is-sorted" : ""}`} aria-sort={ariaSort(c.key)}>
-                <button type="button" onClick={() => sortBy(c.key)} title={`Sort by ${c.title}`}>
+                <button type="button" data-track={`sort_${c.key}`} onClick={() => sortBy(c.key)} title={`Sort by ${c.title}`}>
                   <span className="in-heat__type">{c.title}{arrow(c.key)}</span>
                 </button>
               </th>
             ))}
             <th className={`in-heat__total${sort.key === "total_infections" ? " is-sorted" : ""}`} aria-sort={ariaSort("total_infections")}>
-              <button type="button" onClick={() => sortBy("total_infections")}>
+              <button type="button" data-track="sort_total_infections" onClick={() => sortBy("total_infections")}>
                 <span className="in-heat__type">Total{arrow("total_infections")}</span>
               </button>
             </th>

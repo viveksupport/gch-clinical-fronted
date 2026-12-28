@@ -83,7 +83,7 @@ export default function WoundBreakdownChart({ title, nameHeading, unit, theme = 
         <div className="wd-hc__seg" role="group" aria-label="Chart view">
           {VIEWS.map(([value, text, Icon]) => (
             <button key={value} type="button" className={view === value ? "on" : undefined}
-              aria-pressed={view === value} onClick={() => setView(value)}>
+              aria-pressed={view === value} data-track={`view_${value}`} onClick={() => setView(value)}>
               <Icon size={14} aria-hidden="true" />{text}
             </button>
           ))}

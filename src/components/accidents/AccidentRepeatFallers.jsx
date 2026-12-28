@@ -50,7 +50,7 @@ export default function AccidentRepeatFallers({ residents, totalRepeat, periodTe
             <span className={`ac-rf__rank${rank <= 3 ? " ac-rf__rank--top" : ""}`}>{rank}</span>
             <span className="ac-rf__avatar" aria-hidden="true">{initials(resident)}</span>
             {/* the name and home: a button that filters the accident list to this resident */}
-            <button type="button" className="ac-rf__who" onClick={() => onSelect?.(resident)} aria-pressed={isSelected}
+            <button type="button" className="ac-rf__who" data-track="select_resident" onClick={() => onSelect?.(resident)} aria-pressed={isSelected}
               title={isSelected ? "Show every resident in the accident list" : `Show only ${fullName(resident)}'s accidents in the list`}>
               <b>{fullName(resident)}</b>
               <small>{resident.care_home_name ?? resident.home_unique_id}</small>
@@ -76,7 +76,7 @@ export default function AccidentRepeatFallers({ residents, totalRepeat, periodTe
               <span>Showing top <b>{residents.length}</b> <small>of {totalRepeat.toLocaleString()} residents</small></span>
             </div>
           )}
-          <AccidentExportButton onExport={onExport} disabled={!canExport}
+          <AccidentExportButton name="repeat_fallers" onExport={onExport} disabled={!canExport}
             title="Download the repeat fallers as a CSV file (opens in Excel)" />
         </div>
       </div>

@@ -17,7 +17,7 @@
 
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { CalendarClock, FileText, Minus, Stethoscope, TrendingDown, TrendingUp, TriangleAlert, X } from "lucide-react";
+import { FileText, Minus, TrendingDown, TrendingUp, TriangleAlert, X } from "lucide-react";
 import {
   daysFromToday, fullName, initials, niceDate, niceDuration, progressionTone, reviewNote, waterlowBand,
 } from "./woundFields";
@@ -125,7 +125,7 @@ export default function WoundDrawer({ wound, onClose }) {
         <header className="rcd-head">
           <div className="rcd-head__top">
             <span className="rcd-kicker"><FileText size={13} aria-hidden="true" />Wound record</span>
-            <button type="button" ref={closeButton} className="rcd-close" onClick={onClose} aria-label="Close record">
+            <button type="button" ref={closeButton} className="rcd-close" data-track="close_record" onClick={onClose} aria-label="Close record">
               <X size={17} />
             </button>
           </div>

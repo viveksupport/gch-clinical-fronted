@@ -76,7 +76,7 @@ export default function WoundTypeHeatmap({ homes, types, periodText, loading, er
 
   // A two-line sort heading (title + count under it), shared by Total and the type columns
   const sortButton = (key, title, hint) => (
-    <button type="button" className={`wd-sort wd-sort--stack${sort.key === key ? " is-active" : ""}`} onClick={() => onSort(key)}>
+    <button type="button" className={`wd-sort wd-sort--stack${sort.key === key ? " is-active" : ""}`} data-track={`sort_${key}`} onClick={() => onSort(key)}>
       <span className="wd-col__title"><span className="wd-sort__text">{title}</span><SortArrow active={sort.key === key} dir={sort.dir} /></span>
       <span className="wd-col__hint">{hint}</span>
     </button>
@@ -115,7 +115,7 @@ export default function WoundTypeHeatmap({ homes, types, periodText, loading, er
           <tr className="occ-sub-row">
             <th className="wd-name-col" aria-sort={ariaSort("name")}>
               <button type="button" className={`wd-sort${sort.key === "name" ? " is-active" : ""}`}
-                onClick={() => onSort("name")} title="Sort by care home name">
+                data-track="sort_name" onClick={() => onSort("name")} title="Sort by care home name">
                 Name<SortArrow active={sort.key === "name"} dir={sort.dir} />
               </button>
             </th>

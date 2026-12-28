@@ -50,7 +50,7 @@ export default function IncidentRepeatUsers({ residents, periodText, loading, er
             <span className={`ac-rf__rank${rank <= 3 ? " ac-rf__rank--top" : ""}`}>{rank}</span>
             <span className="ac-rf__avatar" aria-hidden="true">{initials(resident)}</span>
             {/* the name and home: a button that puts this resident's name in the incident list's search */}
-            <button type="button" className="ac-rf__who" onClick={() => onSelect?.(resident)} aria-pressed={isSelected}
+            <button type="button" className="ac-rf__who" data-track="select_resident" onClick={() => onSelect?.(resident)} aria-pressed={isSelected}
               title={isSelected ? "Show every resident in the incident list" : `Show only ${fullName(resident)}'s incidents in the list`}>
               <b>{fullName(resident)}</b>
               <small>{resident.care_home_name ?? resident.home_unique_id}</small>
@@ -76,7 +76,7 @@ export default function IncidentRepeatUsers({ residents, periodText, loading, er
               <span>Showing top <b>{residents.length}</b> <small>residents</small></span>
             </div>
           )}
-          <AccidentExportButton onExport={onExport} disabled={!canExport}
+          <AccidentExportButton name="repeat_incidents" onExport={onExport} disabled={!canExport}
             title="Download the repeat incidents as a CSV file (opens in Excel)" />
         </div>
       </div>

@@ -106,7 +106,7 @@ export default function ServiceUserDrawer({ user, onClose }) {
         <header className="sud-head">
           <div className="sud-head__top">
             <span className="sud-kicker"><FileText size={13} aria-hidden="true" />Service user record</span>
-            <button type="button" ref={closeButton} className="sud-close" onClick={onClose} aria-label="Close record">
+            <button type="button" ref={closeButton} className="sud-close" data-track="close_record" onClick={onClose} aria-label="Close record">
               <X size={17} />
             </button>
           </div>

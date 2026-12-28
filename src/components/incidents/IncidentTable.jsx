@@ -71,7 +71,7 @@ function SortHeader({ label, sortKey, sort, onSort, className }) {
   const Arrow = !active ? ArrowUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown;
   return (
     <th className={className} aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
-      <button type="button" className={`in-sort${active ? " is-active" : ""}`} onClick={() => onSort(sortKey)}
+      <button type="button" className={`in-sort${active ? " is-active" : ""}`} data-track={`sort_${sortKey}`} onClick={() => onSort(sortKey)}
         title={`Sort by ${label.toLowerCase()}`}>
         {label}<Arrow size={12} strokeWidth={2.25} aria-hidden="true" />
       </button>
@@ -264,7 +264,7 @@ export default function IncidentTable({ incidents, resident, onClearResident }) 
             <Search size={15} aria-hidden="true" />
             <input type="search" value={search} onChange={onSearch} placeholder="Search resident, home, type, location, staff…" aria-label="Search incidents" />
           </label>
-          <button type="button" className="ac-export" onClick={onExport} disabled={matching.length === 0}
+          <button type="button" className="ac-export" data-track="export_table" onClick={onExport} disabled={matching.length === 0}
             title="Download the incidents shown as a CSV file (opens in Excel)">
             <Download size={14} strokeWidth={2.25} aria-hidden="true" />Export
           </button>
@@ -335,6 +335,7 @@ export default function IncidentTable({ incidents, resident, onClearResident }) 
             {shown.map(({ incident }) => (
               <tr key={incident.incident_id} className={`ac-row${selected?.incident_id === incident.incident_id ? " ac-row--open" : ""}`}
                 tabIndex={0} role="button" aria-label={`Open record for ${fullName(incident)}`}
+                data-track="open_record"
                 onClick={() => setSelected(incident)}
                 onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelected(incident); } }}>
                 {/* Resident: initials, name, and their care home underneath */}
@@ -383,9 +384,9 @@ export default function IncidentTable({ incidents, resident, onClearResident }) 
           <span>
             {(currentPage * PAGE_SIZE + 1).toLocaleString()}–{Math.min((currentPage + 1) * PAGE_SIZE, matching.length).toLocaleString()} of {matching.length.toLocaleString()}
           </span>
-          <button type="button" onClick={() => setPage(currentPage - 1)} disabled={currentPage === 0} aria-label="Previous page"><ChevronLeft size={16} /></button>
+          <button type="button" data-track="page_previous" onClick={() => setPage(currentPage - 1)} disabled={currentPage === 0} aria-label="Previous page"><ChevronLeft size={16} /></button>
           <span>Page {currentPage + 1} of {pageCount}</span>
-          <button type="button" onClick={() => setPage(currentPage + 1)} disabled={currentPage >= pageCount - 1} aria-label="Next page"><ChevronRight size={16} /></button>
+          <button type="button" data-track="page_next" onClick={() => setPage(currentPage + 1)} disabled={currentPage >= pageCount - 1} aria-label="Next page"><ChevronRight size={16} /></button>
         </div>
       )}
 

@@ -163,7 +163,7 @@ function SortHeader({ label, sortKey, sort, onSort, className, help }) {
   const lastWord = words.pop();
   return (
     <th className={className} title={help} aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
-      <button type="button" className={`occ-sort${active ? " is-active" : ""}`} onClick={() => onSort(sortKey)}
+      <button type="button" className={`occ-sort${active ? " is-active" : ""}`} data-track={`sort_${sortKey}`} onClick={() => onSort(sortKey)}
         title={help ? undefined : `Sort by ${label.toLowerCase()}`}>
         {words.length > 0 && `${words.join(" ")} `}
         <span className="occ-sort__end">{lastWord}<Arrow size={11} strokeWidth={2.5} aria-hidden="true" /></span>
@@ -379,7 +379,7 @@ export default function HomeKpiTable({ month, onMonthChange, result }) {
           <p>{monthTitle(month)} · average daily occupancy, movement and deaths within the month, and who is suspended now</p>
         </div>
         <div className="occ-head-actions">
-          <button type="button" className="occ-export" onClick={onExport}
+          <button type="button" className="occ-export" data-track="export_home_kpis" onClick={onExport}
             disabled={result.loading || Boolean(result.error) || !result.data?.length}
             title={`Download the ${monthTitle(month)} summary as a CSV file (opens in Excel)`}>
             <Download size={14} strokeWidth={2.25} aria-hidden="true" />Export

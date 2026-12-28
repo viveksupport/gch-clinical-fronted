@@ -131,7 +131,7 @@ export default function InfectionHomeKpiTable({ homes, total, periodText, loadin
               return (
                 <th key={field} className={`in-hk__head in-hk__head--${group}${on ? " is-sorted" : ""}`}
                   aria-sort={on ? (sort.desc ? "descending" : "ascending") : "none"}>
-                  <button type="button" onClick={() => sortBy(field)}>
+                  <button type="button" data-track={`sort_${field}`} onClick={() => sortBy(field)}>
                     <span>{heading}{on && (sort.desc ? <ArrowDown size={11} /> : <ArrowUp size={11} />)}</span>
                     {HINTS[field] && <small>{HINTS[field]}</small>}
                   </button>

@@ -110,7 +110,7 @@ export default function IncidentShiftHeatmap({ heatmap, periodText, loading, err
               </span>
             </div>
           )}
-          <AccidentExportButton onExport={onExport} disabled={!canExport}
+          <AccidentExportButton name="shift_heatmap" onExport={onExport} disabled={!canExport}
             title="Download the shift heat map as a CSV file (opens in Excel)" />
         </div>
       </div>

@@ -79,7 +79,7 @@ export default function FilterBar({ filters, homes, defaultFilters, updateFilter
         {/* Right-hand side: how many homes are selected, and the reset button */}
         <div className="fmeta">
           <span><strong>{selectedCount}</strong> of {homes.length} homes</span>
-          <button type="button" className="freset" onClick={onReset} disabled={isDefault} aria-label="Reset filters" title="Reset filters">
+          <button type="button" className="freset" data-track="filter_reset" onClick={onReset} disabled={isDefault} aria-label="Reset filters" title="Reset filters">
             <Icon name="reset" size={16} />
           </button>
         </div>

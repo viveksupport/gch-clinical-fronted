@@ -119,7 +119,7 @@ export default function IncidentWeeklyChart({ weeks, periodText, loading, error 
               {peak && <span>Peak <b>{peak.count.toLocaleString()}</b> <small>w/c {peak.week_label}</small></span>}
             </div>
           )}
-          <AccidentExportButton onExport={onExport} disabled={!canExport}
+          <AccidentExportButton name="weekly_trend" onExport={onExport} disabled={!canExport}
             title="Download the weekly trend as a CSV file (opens in Excel)" />
         </div>
       </div>

@@ -121,7 +121,7 @@ function SortHeader({ label, sortKey, sort, onSort, className, help }) {
   const lastWord = words.pop();
   return (
     <th className={className} title={help} aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
-      <button type="button" className={`occ-sort${active ? " is-active" : ""}`} onClick={() => onSort(sortKey)}
+      <button type="button" className={`occ-sort${active ? " is-active" : ""}`} data-track={`sort_${sortKey}`} onClick={() => onSort(sortKey)}
         title={help ? undefined : `Sort by ${label.toLowerCase()}`}>
         {words.length > 0 && `${words.join(" ")} `}
         <span className="occ-sort__end">{lastWord}<Arrow size={11} strokeWidth={2.5} aria-hidden="true" /></span>
@@ -257,7 +257,7 @@ export default function ServiceUserTable({ users, startDate, endDate }) {
             <Search size={15} aria-hidden="true" />
             <input type="search" value={search} onChange={onSearch} placeholder="Search home, name or reason…" aria-label="Search service users" />
           </label>
-          <button type="button" className="occ-export" onClick={onExport} disabled={matching.length === 0}
+          <button type="button" className="occ-export" data-track="export_service_users" onClick={onExport} disabled={matching.length === 0}
             title="Download the service users shown as a CSV file (opens in Excel)">
             <Download size={14} strokeWidth={2.25} aria-hidden="true" />Export
           </button>
@@ -324,6 +324,7 @@ export default function ServiceUserTable({ users, startDate, endDate }) {
             {shown.map(({ user }) => (
               <tr key={user.user_id} className="occ-su-row" tabIndex={0} role="button"
                 aria-label={`Open record for ${fullName(user)}`}
+                data-track="open_record"
                 onClick={() => setSelected(user)}
                 onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelected(user); } }}>
                 <td className="occ-name occ-left">{fullName(user)}</td>
@@ -366,9 +367,9 @@ export default function ServiceUserTable({ users, startDate, endDate }) {
           <span>
             {(currentPage * PAGE_SIZE + 1).toLocaleString()}–{Math.min((currentPage + 1) * PAGE_SIZE, matching.length).toLocaleString()} of {matching.length.toLocaleString()}
           </span>
-          <button type="button" onClick={() => setPage(currentPage - 1)} disabled={currentPage === 0} aria-label="Previous page"><ChevronLeft size={16} /></button>
+          <button type="button" data-track="page_previous" onClick={() => setPage(currentPage - 1)} disabled={currentPage === 0} aria-label="Previous page"><ChevronLeft size={16} /></button>
           <span>Page {currentPage + 1} of {pageCount}</span>
-          <button type="button" onClick={() => setPage(currentPage + 1)} disabled={currentPage >= pageCount - 1} aria-label="Next page"><ChevronRight size={16} /></button>
+          <button type="button" data-track="page_next" onClick={() => setPage(currentPage + 1)} disabled={currentPage >= pageCount - 1} aria-label="Next page"><ChevronRight size={16} /></button>
         </div>
       )}
 

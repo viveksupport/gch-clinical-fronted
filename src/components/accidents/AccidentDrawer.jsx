@@ -118,7 +118,7 @@ export default function AccidentDrawer({ accident, onClose }) {
         <header className="acd-head">
           <div className="acd-head__top">
             <span className="acd-kicker"><FileText size={13} aria-hidden="true" />Accident / incident record</span>
-            <button type="button" ref={closeButton} className="acd-close" onClick={onClose} aria-label="Close record">
+            <button type="button" ref={closeButton} className="acd-close" data-track="close_record" onClick={onClose} aria-label="Close record">
               <X size={17} />
             </button>
           </div>

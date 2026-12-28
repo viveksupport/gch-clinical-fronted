@@ -76,7 +76,7 @@ function SortHeader({ label, sortKey, sort, onSort, className }) {
   const Arrow = !active ? ArrowUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown;
   return (
     <th className={className} aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
-      <button type="button" className={`in-sort${active ? " is-active" : ""}`} onClick={() => onSort(sortKey)}
+      <button type="button" className={`in-sort${active ? " is-active" : ""}`} data-track={`sort_${sortKey}`} onClick={() => onSort(sortKey)}
         title={`Sort by ${label.toLowerCase()}`}>
         {label}<Arrow size={12} strokeWidth={2.25} aria-hidden="true" />
       </button>
@@ -311,6 +311,7 @@ export default function InfectionTable({ infections }) {
             {shown.map(({ infection }) => (
               <tr key={infection.care_plan_id} className="wd-row" tabIndex={0} role="button"
                 aria-label={`Open record for ${fullName(infection)}`}
+                data-track="open_record"
                 onClick={() => setSelected(infection)}
                 onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelected(infection); } }}>
                 {/* Resident: initials, name, and their care home underneath */}
@@ -361,9 +362,9 @@ export default function InfectionTable({ infections }) {
           <span>
             {(currentPage * PAGE_SIZE + 1).toLocaleString()}–{Math.min((currentPage + 1) * PAGE_SIZE, matching.length).toLocaleString()} of {matching.length.toLocaleString()}
           </span>
-          <button type="button" onClick={() => setPage(currentPage - 1)} disabled={currentPage === 0} aria-label="Previous page"><ChevronLeft size={16} /></button>
+          <button type="button" data-track="page_previous" onClick={() => setPage(currentPage - 1)} disabled={currentPage === 0} aria-label="Previous page"><ChevronLeft size={16} /></button>
           <span>Page {currentPage + 1} of {pageCount}</span>
-          <button type="button" onClick={() => setPage(currentPage + 1)} disabled={currentPage >= pageCount - 1} aria-label="Next page"><ChevronRight size={16} /></button>
+          <button type="button" data-track="page_next" onClick={() => setPage(currentPage + 1)} disabled={currentPage >= pageCount - 1} aria-label="Next page"><ChevronRight size={16} /></button>
         </div>
       )}
     </section>

@@ -134,7 +134,7 @@ function SortHeader({ label, sortKey, sort, onSort, className }) {
   const Arrow = !active ? ArrowUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown;
   return (
     <th className={className} aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
-      <button type="button" className={`wd-sort${active ? " is-active" : ""}`} onClick={() => onSort(sortKey)}
+      <button type="button" className={`wd-sort${active ? " is-active" : ""}`} data-track={`sort_${sortKey}`} onClick={() => onSort(sortKey)}
         title={`Sort by ${label.toLowerCase()}`}>
         {label}<Arrow size={12} strokeWidth={2.25} aria-hidden="true" />
       </button>
@@ -404,7 +404,7 @@ export default function WoundTable({ wounds, kpi, actions, resident, onClearResi
         <div className="wd-filterbar__head">
           <span className="wd-filterbar__title"><SlidersHorizontal size={14} aria-hidden="true" /> Filters</span>
           {activeFilters > 0 && <span className="wd-filterbar__count">{activeFilters} active</span>}
-          <button type="button" className="wd-filterbar__clear" onClick={clearFilters} disabled={activeFilters === 0}>
+          <button type="button" className="wd-filterbar__clear" data-track="filters_clear" onClick={clearFilters} disabled={activeFilters === 0}>
             <RotateCcw size={13} aria-hidden="true" /> Clear all
           </button>
         </div>
@@ -466,6 +466,7 @@ export default function WoundTable({ wounds, kpi, actions, resident, onClearResi
             {shown.map(({ wound }) => (
               <tr key={wound.care_plan_id} className="wd-row" tabIndex={0} role="button"
                 aria-label={`Open record for ${fullName(wound)}`}
+                data-track="open_record"
                 onClick={() => setSelected(wound)}
                 onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelected(wound); } }}>
                 {/* Resident: initials, name, and their care home underneath */}
@@ -522,9 +523,9 @@ export default function WoundTable({ wounds, kpi, actions, resident, onClearResi
           <span>
             {(currentPage * PAGE_SIZE + 1).toLocaleString()}–{Math.min((currentPage + 1) * PAGE_SIZE, matching.length).toLocaleString()} of {matching.length.toLocaleString()}
           </span>
-          <button type="button" onClick={() => setPage(currentPage - 1)} disabled={currentPage === 0} aria-label="Previous page"><ChevronLeft size={16} /></button>
+          <button type="button" data-track="page_previous" onClick={() => setPage(currentPage - 1)} disabled={currentPage === 0} aria-label="Previous page"><ChevronLeft size={16} /></button>
           <span>Page {currentPage + 1} of {pageCount}</span>
-          <button type="button" onClick={() => setPage(currentPage + 1)} disabled={currentPage >= pageCount - 1} aria-label="Next page"><ChevronRight size={16} /></button>
+          <button type="button" data-track="page_next" onClick={() => setPage(currentPage + 1)} disabled={currentPage >= pageCount - 1} aria-label="Next page"><ChevronRight size={16} /></button>
         </div>
       )}
     </section>

@@ -17,6 +17,9 @@
 //   className = (optional) extra CSS classes, for example "pill"
 //   icon      = (optional) the name of an icon to show on the left
 //   active    = (optional) true to tint the dropdown, showing its filter has been changed
+//
+// Click tracking (utils/tracker.js): ticking an option (or "All") is recorded as "filter_<label>",
+// e.g. filter_care_homes. Only which dropdown was used is recorded, never the home or option ticked.
 
 import { useEffect, useRef, useState } from "react";
 import Icon from "./FilterIcon";
@@ -124,12 +127,14 @@ export default function MultiDropdown({ options, selected, onChange, allText, it
         <ul className={"dd-list" + (alignRight ? " right" : "")} role="listbox" aria-multiselectable="true" ref={listRef}>
           <li role="option" aria-selected={isAll}
             className={"dd-opt dd-all" + (isAll ? " sel" : "") + (highlightedIndex === 0 ? " act" : "")}
+            data-track={`filter_${label ?? ""}`}
             onPointerEnter={() => setHighlightedIndex(0)} onClick={chooseAll}>
             {tickBox(isAll)}<span>{allText}</span>
           </li>
           {options.map(([value, text], index) => (
             <li key={value} role="option" aria-selected={isTicked(value)}
               className={"dd-opt" + (!isAll && isTicked(value) ? " sel" : "") + (highlightedIndex === index + 1 ? " act" : "")}
+              data-track={`filter_${label ?? ""}`}
               onPointerEnter={() => setHighlightedIndex(index + 1)} onClick={() => toggle(value)}>
               {tickBox(isTicked(value))}<span>{text}</span>
             </li>

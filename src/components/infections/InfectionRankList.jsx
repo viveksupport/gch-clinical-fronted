@@ -88,7 +88,7 @@ export default function InfectionRankList({ title, subtitle, icon: Icon, items, 
         <div className="in-seg" role="group" aria-label="Sort by">
           {SORTS.map(([value, text]) => (
             <button key={value} type="button" className={sortBy === value ? "is-on" : undefined}
-              aria-pressed={sortBy === value} onClick={() => setSortBy(value)}>{text}</button>
+              aria-pressed={sortBy === value} data-track={`rank_by_${value}`} onClick={() => setSortBy(value)}>{text}</button>
           ))}
         </div>
       </div>

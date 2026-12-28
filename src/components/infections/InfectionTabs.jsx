@@ -8,8 +8,10 @@
 //
 // tabs: [{ id, title, note, icon }]. Arrow keys / Home / End move between tabs (the WAI-ARIA tabs pattern):
 // each tab is a role="tab" button, and its panel is the element with id `in-panel-<id>` (aria-labelledby `in-tab-<id>`).
+// Click tracking (utils/tracker.js): each tab is data-track="tab_<id>"; a tab chosen with the keyboard is recorded in onKeyDown.
 
 import { useRef } from "react";
+import { trackClick } from "../../utils/tracker";
 
 export default function InfectionTabs({ tabs, active, onChange }) {
   const buttons = useRef({});
@@ -21,6 +23,7 @@ export default function InfectionTabs({ tabs, active, onChange }) {
     if (!(event.key in moves)) return;
     event.preventDefault();
     const next = tabs[(moves[event.key] + tabs.length) % tabs.length];
+    trackClick(`tab_${next.id}`);   // a key press is not a click, so the click listener would miss it
     onChange(next.id);
     buttons.current[next.id]?.focus();
   };
@@ -41,6 +44,7 @@ export default function InfectionTabs({ tabs, active, onChange }) {
             aria-controls={`in-panel-${tab.id}`}
             tabIndex={selected ? 0 : -1}
             className={`wd-tab${selected ? " wd-tab--active" : ""}`}
+            data-track={`tab_${tab.id}`}
             onClick={() => onChange(tab.id)}
           >
             <span className="wd-tab__icon" aria-hidden="true"><Icon size={17} /></span>

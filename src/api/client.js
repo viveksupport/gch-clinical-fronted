@@ -66,3 +66,23 @@ export async function get(path) {
   if (!response.ok) throw await errorFrom(response);
   return response.json();
 }
+
+// Sends a POST in the background and ignores the reply: used by click tracking (utils/tracker.js).
+// keepalive lets it finish even while the tab is closing. It never signs the user out and never throws,
+// so tracking can never break a page.
+// While developing (npm run dev) a failed send is shown in the browser console; staff never see it.
+export function sendInBackground(path, body) {
+  if (!getToken()) return;                              // not logged in: nothing to send
+  fetch(BASE_URL + path, {
+    method: "POST",
+    keepalive: true,
+    headers: headers(),                                 // JSON, plus the login token
+    body: JSON.stringify(body),
+  })
+    .then(async (response) => {
+      if (!response.ok && import.meta.env.DEV) console.warn(`${path} failed:`, (await errorFrom(response)).message);
+    })
+    .catch((error) => {
+      if (import.meta.env.DEV) console.warn(`${path} failed:`, error.message);
+    });
+}

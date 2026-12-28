@@ -183,7 +183,7 @@ export default function YearMatrix({ result }) {
             <span className="occ-filter__label">Metric</span>
             <Dropdown className="pill" label="Metric" value={metricKey} options={METRIC_OPTIONS} onChange={setMetricKey} />
           </div>
-          <button type="button" className="occ-export" onClick={onExport} disabled={!reply || rows.length === 0}
+          <button type="button" className="occ-export" data-track="export_year_matrix" onClick={onExport} disabled={!reply || rows.length === 0}
             title="Download every metric for each home and month as a CSV file (opens in Excel)">
             <Download size={14} strokeWidth={2.25} aria-hidden="true" />Export
           </button>

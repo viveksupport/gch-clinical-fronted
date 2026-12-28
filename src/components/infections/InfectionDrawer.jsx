@@ -110,7 +110,7 @@ export default function InfectionDrawer({ infection, onClose }) {
         <header className="rcd-head">
           <div className="rcd-head__top">
             <span className="rcd-kicker"><FileText size={13} aria-hidden="true" />Infection record</span>
-            <button type="button" ref={closeButton} className="rcd-close" onClick={onClose} aria-label="Close record">
+            <button type="button" ref={closeButton} className="rcd-close" data-track="close_record" onClick={onClose} aria-label="Close record">
               <X size={17} />
             </button>
           </div>

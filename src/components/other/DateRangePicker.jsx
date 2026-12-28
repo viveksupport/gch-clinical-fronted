@@ -95,6 +95,7 @@ export default function DateRangePicker({ startDate, endDate, onChange, active =
   return (
     <div className={`dd pill dr${isOpen ? " open" : ""}${active ? " active" : ""}`} ref={boxRef}>
       <button type="button" className="dd-btn" aria-haspopup="dialog" aria-expanded={isOpen} aria-label={label}
+        data-track="filter_custom_dates"
         onClick={() => setIsOpen((open) => !open)}>
         <Icon name="calendar" />
         <span className="dd-val">{text}</span>

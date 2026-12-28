@@ -11,6 +11,9 @@
 //   className = (optional) extra CSS classes, for example "pill" for the rounded filter-bar style
 //   icon      = (optional) the name of an icon to show on the left
 //   active    = (optional) true to tint the dropdown, showing its filter has been changed
+//
+// Click tracking (utils/tracker.js): picking an option is recorded as "filter_<label>", e.g. filter_status.
+// Only which dropdown was used is recorded, never the option picked.
 
 import { useEffect, useRef, useState } from "react";
 import Icon from "./FilterIcon";
@@ -95,6 +98,7 @@ export default function Dropdown({ id, value, onChange, options, label, classNam
           {options.map(([optionValue, text], index) => (
             <li key={optionValue} role="option" aria-selected={index === selectedIndex}
               className={"dd-opt" + (index === selectedIndex ? " sel" : "") + (index === highlightedIndex ? " act" : "")}
+              data-track={`filter_${label ?? ""}`}
               onPointerEnter={() => setHighlightedIndex(index)} onClick={() => choose(index)}>
               <span>{text}</span>
               {index === selectedIndex && (

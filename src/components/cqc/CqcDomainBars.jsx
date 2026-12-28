@@ -60,6 +60,7 @@ export default function CqcDomainBars({ rowsByColumn, rates = {}, onSelect }) {
                       + (row.picked === rate.rate ? " is-on" : row.picked ? " is-dim" : "")}
                     style={{ width: `${rate.percent}%` }}
                     title={`${row.label} · ${rate.rate}: ${niceNumber(rate.count)} (${rate.percent.toFixed(1)}%) — click to filter`}
+                    data-track={`cqc_domain_${row.column}`}
                     onClick={() => onSelect?.(row.column, rate.rate)}
                   >
                     {/* the number is hidden on a part too narrow to hold it (CSS) */}

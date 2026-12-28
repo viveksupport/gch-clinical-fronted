@@ -34,7 +34,7 @@ function SortHeader({ label, sortKey, sort, onSort, className }) {
   const Arrow = !active ? ArrowUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown;
   return (
     <th className={className} aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
-      <button type="button" className={`in-sort${active ? " is-active" : ""}`} onClick={() => onSort(sortKey)}
+      <button type="button" className={`in-sort${active ? " is-active" : ""}`} data-track={`sort_${sortKey}`} onClick={() => onSort(sortKey)}
         title={`Sort by ${label.toLowerCase()}`}>
         {label}<Arrow size={12} strokeWidth={2.25} aria-hidden="true" />
       </button>
@@ -100,7 +100,7 @@ export default function CqcTable({ homes }) {
             <input type="search" value={search} onChange={onSearch} placeholder="Search home, postcode or manager…"
               aria-label="Search care homes" />
           </label>
-          <button type="button" className="cq-export" onClick={onExport} disabled={matching.length === 0}
+          <button type="button" className="cq-export" data-track="export_table" onClick={onExport} disabled={matching.length === 0}
             title="Download the care homes shown as a CSV file (opens in Excel)">
             <Download size={14} strokeWidth={2.25} aria-hidden="true" />Export
           </button>

@@ -85,7 +85,6 @@
   margin: 1rem 0;
 }
 .in-ov__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; align-items: stretch; }
-.in-ov__row--wide { grid-template-columns: minmax(0, 7fr) minmax(300px, 3fr); }
 .in-ov__row--outcome { grid-template-columns: minmax(0, 6fr) minmax(380px, 4fr); }   /* Time to resolve + Admission origin */
 .in-ov .occ-card { margin: 0; }
 /* Infection movement, Infection risk score and Reviews in one row; on narrower screens the movement chart takes
@@ -95,7 +94,7 @@
   .in-ov__row--three { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .in-ov__row--three > :first-child { grid-column: 1 / -1; }
 }
-@media (max-width: 1100px) { .in-ov__row, .in-ov__row--wide, .in-ov__row--outcome, .in-ov__row--three { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1100px) { .in-ov__row, .in-ov__row--outcome, .in-ov__row--three { grid-template-columns: minmax(0, 1fr); } }
 
 /* every overview card: a soft tinted top band with the title, the body, a foot line */
 .in-panel { display: flex; flex-direction: column; overflow: visible; }

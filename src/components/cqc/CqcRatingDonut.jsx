@@ -73,6 +73,7 @@ export default function CqcRatingDonut({ homes, selected = "all", onSelect }) {
                   // the visible part of the ring, then a gap for the rest of it
                   strokeDasharray={`${arc.length} ${CIRCUMFERENCE - arc.length}`}
                   strokeDashoffset={-arc.offset}
+                  data-track={`cqc_rating_${arc.rate}`}
                   onClick={() => onSelect?.(arc.rate)}
                 >
                   <title>{`${arc.rate}: ${niceNumber(arc.count)} (${percentText(arc.percent)}) — click to filter`}</title>
@@ -98,6 +99,7 @@ export default function CqcRatingDonut({ homes, selected = "all", onSelect }) {
                   title={`Show only homes rated ${arc.rate}`}
                   className={`cq-legend__row cq-tone--${rateTone(arc.rate)}`
                     + (selected === arc.rate ? " is-on" : picked ? " is-dim" : "")}
+                  data-track={`cqc_rating_${arc.rate}`}
                   onClick={() => onSelect?.(arc.rate)}>
                   <span className="cq-legend__dot" aria-hidden="true" />
                   <span className="cq-legend__name">{arc.rate}</span>
@@ -120,6 +122,7 @@ export default function CqcRatingDonut({ homes, selected = "all", onSelect }) {
                   + (selected === arc.rate ? " is-on" : picked ? " is-dim" : "")}
                 style={{ width: `${arc.percent}%` }}
                 title={`${arc.rate}: ${niceNumber(arc.count)} (${percentText(arc.percent)}) — click to filter`}
+                data-track={`cqc_rating_${arc.rate}`}
                 onClick={() => onSelect?.(arc.rate)}
               />
             ))}

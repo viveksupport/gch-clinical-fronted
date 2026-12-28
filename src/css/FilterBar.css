@@ -50,13 +50,6 @@
   flex: none;
 }
 
-.fbar .frange {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--muted-foreground);
-}
-
 .fbar .fmeta {
   display: flex;
   align-items: center;
