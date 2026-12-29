@@ -4,7 +4,7 @@
 //   useInfectionBreakdown(startDate, endDate, homeIds)
 //     byHome   = the reply's infection_by_home ([] until it arrives)
 //     byType   = the reply's infection_by_type ([] until it arrives)
-//     byMonth  = the reply's infection_net_movement ([] until it arrives)
+//     byWeek   = the reply's infection_net_movement ([] until it arrives)
 //     reviews  = the reply's review_count: { due_review, upcoming_review } (null until it arrives)
 //     plus loading / error, like every other data hook
 
@@ -17,7 +17,7 @@ export function useInfectionBreakdown(startDate, endDate, homeIds) {
     ...query,
     byHome: query.data?.data?.infection_by_home ?? [],
     byType: query.data?.data?.infection_by_type ?? [],
-    byMonth: query.data?.data?.infection_net_movement ?? [],
+    byWeek: query.data?.data?.infection_net_movement ?? [],
     reviews: query.data?.data?.review_count ?? null,
   };
 }

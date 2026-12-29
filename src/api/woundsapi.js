@@ -38,7 +38,7 @@ export function getWoundOutcome(startDate, endDate, homeIds) {
 // POST /clinical/wound_category   the same body as /clinical/wounds   (backend: routers/wound_category.py)
 //   returns: { status, message, data: {
 //     categories: [{ key, category, count }],                    pressure injuries in the period by category
-//     net_movement: [{ month, month_label, new_wounds, closed_wounds, net_movement }],   every month, oldest first
+//     net_movement: [{ week_start, week_end, week_label, is_partial, new_wounds, closed_wounds, net_movement }],   every week, oldest first
 //     category_by_home: [{ home_unique_id, care_home_name, total, category_i, category_ii, ... }] } }
 export function getWoundCategory(startDate, endDate, homeIds) {
   return postwithbody("/clinical/wound_category", {
@@ -52,10 +52,10 @@ export function getWoundCategory(startDate, endDate, homeIds) {
 //   returns: { status, message, data: {
 //     wound_by_home: [{ home_unique_id, care_home_name, open_wounds, closed_wounds }],   every selected home, A to Z
 //     wound_by_type: [{ wound_type, open_wounds, closed_wounds }],                       most wounds first
-//     new_closed_wound_by_month: [{ month, month_label, new_wounds, closed_wounds }],   every month, oldest first
+//     new_closed_wound_by_week: [{ week_start, week_end, week_label, is_partial, new_wounds, closed_wounds }],   every week, oldest first
 //     review_treatment_count: { due_review, upcoming_review, due_treatment, upcoming_treatment } } }   open wounds only
 //   open_wounds = still open now, closed_wounds = closed inside the period (the same rules as the KPI cards);
-//   per month: new_wounds = recorded in the month, closed_wounds = closed in the month
+//   per week (Monday to Sunday): new_wounds = recorded in the week, closed_wounds = closed in the week
 export function getWoundBreakdown(startDate, endDate, homeIds) {
   return postwithbody("/clinical/wound_breakdown", {
     start_date: startDate,

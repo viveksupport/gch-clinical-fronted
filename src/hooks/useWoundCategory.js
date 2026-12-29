@@ -3,7 +3,8 @@
 //
 //   useWoundCategory(startDate, endDate, homeIds)
 //     categories  = categories: [{ key, category, count }] ([] until it arrives)
-//     movement    = net_movement: [{ month, month_label, new_wounds, closed_wounds, net_movement }]
+//     movement    = net_movement: [{ week_start, week_end, week_label, is_partial, new_wounds, closed_wounds,
+//                  net_movement }]
 //     byHome      = category_by_home: [{ home_unique_id, care_home_name, total, <category key>: count, ... }]
 //     total       = every category added up (the pressure injuries in the period)
 //     plus loading / error, like every other data hook

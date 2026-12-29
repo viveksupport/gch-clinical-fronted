@@ -7,7 +7,7 @@
 //   2. Homes:  the care homes from the master data API (useMasterData), already cut down to this user's homes.
 //   3. Data:   POST /clinical/infections (useInfections): the infections open at some point in the period, plus kpi_count.
 //              POST /clinical/infection_breakdown (useInfectionBreakdown): open / closed per home and per type,
-//              new / resolved per month, and the open infections' reviews due or upcoming.
+//              new / resolved per week, and the open infections' reviews due or upcoming.
 //              POST /clinical/infection_kpi (useInfectionKpi): the same KPI counts for each home (the care home table).
 //              POST /clinical/infection_risk (useInfectionRisk): the open infections by risk band.
 //              POST /clinical/infection_outcome (useInfectionOutcome): days to resolve, admission origin, and types per
@@ -118,7 +118,7 @@ export default function Infections() {
           <InfectionHomeKpiTable homes={homeKpi.byHome} total={homeKpi.kpi} periodText={periodText}
             loading={homeKpi.loading} error={homeKpi.error} />
           <div className="in-ov__row in-ov__row--three">
-            <InfectionMovementChart months={breakdown.byMonth} periodText={periodText}
+            <InfectionMovementChart weeks={breakdown.byWeek} periodText={periodText}
               loading={breakdown.loading} error={breakdown.error} />
             <InfectionRiskChart bands={risk.bands} total={risk.total} loading={risk.loading} error={risk.error} />
             <InfectionReviewPanel counts={breakdown.reviews} loading={breakdown.loading} error={breakdown.error} />

@@ -6,7 +6,7 @@
 //   2. Homes:  the care homes from the master data API (useMasterData), already cut down to this user's homes.
 //   3. Data:   POST /clinical/wounds (useWounds): the wounds open at some point in the period (the table).
 //              POST /clinical/wound_kpi (useWoundKpi): the KPI cards' numbers (also the table's filter counts).
-//              POST /clinical/wound_breakdown (useWoundBreakdown): new / closed per month, review / treatment
+//              POST /clinical/wound_breakdown (useWoundBreakdown): new / closed per week, review / treatment
 //              overdue vs upcoming, and open / closed per care home and per wound type.
 //   4. Body:   WoundKpiCards on top, then WoundTabs (Executive clinical overview / Wound outcome & healing /
 //              Pressure injuries & net movement). The outcome tab (POST /clinical/wound_outcome, useWoundOutcome):
@@ -14,7 +14,7 @@
 //              WoundHomeKpiTable (the same counts per care home), then the two WoundBreakdownCharts (by home, then by type), then
 //              (the care home one with WoundOriginPanel beside it: pre-existing / outside / in service; the wound type
 //              one with WoundActionPanel beside it: reviews / treatments), then WoundMovementChart (new vs closed per
-//              month) with WoundRiskChart beside it (POST /clinical/wound_risk, useWoundRisk: open wounds by risk band),
+//              week) with WoundRiskChart beside it (POST /clinical/wound_risk, useWoundRisk: open wounds by risk band),
 //              and the WoundTable (the list of wounds) last. The same WoundTable (woundList) also ends the other two tabs.
 //   Repeat wounds (POST /clinical/wound_repeat_users, useWoundRepeatUsers): the top 10 residents with 2+ new wounds,
 //   shown just above the wound list on every tab. Cross filter: clicking a name puts it in the wound list's search box
@@ -198,7 +198,7 @@ export default function Wounds() {
             <WoundActionPanel counts={breakdown.actions} loading={breakdown.loading} error={breakdown.error} />
           </div>
           <div className="wd-move-row">
-            <WoundMovementChart months={breakdown.byMonth} startDate={filters.startDate} endDate={filters.endDate}
+            <WoundMovementChart weeks={breakdown.byWeek} startDate={filters.startDate} endDate={filters.endDate}
               loading={breakdown.loading} error={breakdown.error} />
             <WoundRiskChart bands={risk.bands} total={risk.total} loading={risk.loading} error={risk.error} />
           </div>

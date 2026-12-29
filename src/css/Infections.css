@@ -123,7 +123,7 @@
 .in-move__total b { margin-left: 4px; font-size: 0.8rem; color: var(--in-ink); font-variant-numeric: tabular-nums; }
 .in-move__total--net { font-weight: 600; }
 
-/* the chart: the scale on the left, the plot, then a row of month names with their net figures */
+/* the chart: the scale on the left, the plot, then the weeks with their net figures */
 .in-move__chart {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr);
@@ -140,8 +140,8 @@
 .in-move__grid { position: absolute; left: 0; right: 0; border-top: 1px dashed color-mix(in oklab, var(--in-ink) 10%, transparent); }
 .in-move__grid--zero { border-top: 1px solid color-mix(in oklab, var(--in-ink) 45%, transparent); z-index: 1; }
 
-/* one month: the full height of the plot; the two bars hang from the centre line */
-.in-move__col { position: relative; flex: 1; min-width: 40px; border-radius: 8px; transition: background-color 0.15s; }
+/* one week: the full height of the plot; the two bars hang from the centre line */
+.in-move__col { position: relative; flex: 1; min-width: 0; border-radius: 8px; transition: background-color 0.15s; }
 .in-move__col.is-hover { background: color-mix(in oklab, var(--in-ink) 4%, transparent); }
 .in-move__bar {
   position: absolute; left: 50%; width: min(46%, 44px); transform: translateX(-50%);
@@ -159,7 +159,7 @@
 .in-move__col.is-in .in-move__bar em { opacity: 1; transition-delay: calc(var(--i) * 60ms + 450ms); }
 .in-move__col.is-hover .in-move__bar { filter: brightness(1.08); }
 
-/* the bars grow from the centre line, month after month */
+/* the bars grow from the centre line, week after week */
 .in-move__col.is-in .in-move__bar {
   transition: height 0.7s cubic-bezier(0.22, 1, 0.36, 1);
   transition-delay: calc(var(--i) * 60ms);
@@ -169,17 +169,27 @@
   .in-move__col.is-in .in-move__bar, .in-move__bar em { transition: none; }
 }
 
-/* month names and net figures, lined up under the columns */
-.in-move__labels { grid-column: 2; display: flex; padding-top: 10px; border-top: 1px solid var(--border); margin-top: 10px; }
-.in-move__label { flex: 1; min-width: 40px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.in-move__month { font-size: 0.68rem; font-weight: 600; color: var(--in-soft); white-space: nowrap; }
-.in-move__label.is-hover .in-move__month { color: var(--in-ink); }
-
-/* net figures: rose when infections grew, teal when they fell, grey when level */
-.in-move__net {
-  min-width: 34px; padding: 1px 7px; border-radius: 6px; text-align: center;
-  font-size: 0.66rem; font-weight: 700; font-variant-numeric: tabular-nums;
+/* under the columns: each week's day, the month's name where it starts, then the net figures under a fine line */
+.in-move__rowheads, .in-move__labels { padding-top: 8px; border-top: 1px solid var(--border); margin-top: 10px; }
+.in-move__rowheads {
+  grid-column: 1; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end;
+  border-top-color: transparent; font-size: 0.62rem; line-height: 16px; color: var(--in-soft); white-space: nowrap;
 }
+.in-move__nethead { font-weight: 600; }
+.in-move__labels { grid-column: 2; display: flex; }
+.in-move__label { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; line-height: 16px; }
+.in-move__day { font-size: 0.68rem; font-weight: 500; color: var(--in-ink); font-variant-numeric: tabular-nums; }
+.in-move__month { font-size: 0.62rem; font-weight: 600; color: var(--in-soft); white-space: nowrap; }
+.in-move__label.is-hover .in-move__day { font-weight: 700; }
+
+/* net figures: periwinkle when infections grew, mint when they fell, grey when level.
+   Plain text under each week; the coloured background is only for the period's Net pill and the hover box */
+.in-move__net { font-size: 0.68rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.in-move__label .in-move__net {
+  align-self: stretch; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border);
+  text-align: center; background: none;
+}
+.in-move__label .in-move__net--flat { font-weight: 500; }
 .in-move__net--up   { color: #3550b8; background: #e9eefe; }   /* infections grew: periwinkle */
 .in-move__net--down { color: #1b7a5f; background: #e3f7f0; }   /* infections fell: mint */
 .in-move__net--flat { color: var(--in-soft); background: var(--muted); }
@@ -198,7 +208,7 @@
 .in-tip span { display: flex; align-items: center; }
 .in-tip em { margin-left: auto; padding-left: 12px; font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
 .in-tip__net { margin-top: 2px; padding: 3px 6px; border-radius: 5px; }
-.in-tip--left { left: auto; right: calc(50% + 30px); }   /* months on the right half: the tip opens to the left */
+.in-tip--left { left: auto; right: calc(50% + 30px); }   /* weeks on the right half: the tip opens to the left */
 
 /* ---------- Reviews (InfectionReviewPanel.jsx): ring, summary line, legend rows, action note, top to bottom ---------- */
 .in-rev__body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px 24px; }

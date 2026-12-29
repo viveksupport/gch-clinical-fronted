@@ -4,7 +4,7 @@
 //   useWoundBreakdown(startDate, endDate, homeIds)
 //     byHome = the reply's wound_by_home ([] until it arrives)
 //     byType = the reply's wound_by_type ([] until it arrives)
-//     byMonth = the reply's new_closed_wound_by_month ([] until it arrives)
+//     byWeek = the reply's new_closed_wound_by_week ([] until it arrives)
 //     actions = the reply's review_treatment_count: { due_review, upcoming_review, due_treatment, upcoming_treatment }
 //               (null until it arrives)
 //     origin  = the reply's wound_origin_count: { total_wounds, pre_existing, acquired_outside_service,
@@ -20,7 +20,7 @@ export function useWoundBreakdown(startDate, endDate, homeIds) {
     ...query,
     byHome: query.data?.data?.wound_by_home ?? [],
     byType: query.data?.data?.wound_by_type ?? [],
-    byMonth: query.data?.data?.new_closed_wound_by_month ?? [],
+    byWeek: query.data?.data?.new_closed_wound_by_week ?? [],
     actions: query.data?.data?.review_treatment_count ?? null,
     origin: query.data?.data?.wound_origin_count ?? null,
   };

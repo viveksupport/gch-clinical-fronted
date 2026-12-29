@@ -20,7 +20,8 @@
 //   POST /clinical/infection_breakdown   the same body
 //   returns: { status, message, data: { infection_by_home: [{ home_unique_id, care_home_name, open_infections,
 //              closed_infections, all_infections }], infection_by_type: [{ infection_type, open_infections, ... }],
-//              infection_net_movement: [{ month, month_label, new_infections, resolved_infections, net_movement }],
+//              infection_net_movement: [{ week_start, week_end, week_label, is_partial, new_infections,
+//              resolved_infections, net_movement }],   every week (Monday to Sunday), oldest first
 //              review_count: { due_review, upcoming_review } } }
 
 import { postwithbody } from "./client";

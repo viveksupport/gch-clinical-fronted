@@ -1,10 +1,11 @@
 // WoundNetMovementChart.jsx
-// "Net movement": every month of the period, a pair of columns (New in teal, Closed in grey-green) and, under
+// "Net movement": every week of the period (Monday to Sunday), a pair of columns (New in teal, Closed in grey-green) and, under
 // them, the net change (new − closed): red "+12" when wounds went up, green "−9" when they came down.
-// Hovering a month shows all three numbers. Above: the period's new, closed and net totals.
+// Hovering a week shows its dates and all three numbers. Above: the period's new, closed and net totals.
 //
 // Props:
-//   rows       = useWoundCategory().movement: [{ month, month_label, new_wounds, closed_wounds, net_movement }]
+//   rows       = useWoundCategory().movement: [{ week_start, week_end, week_label: "05 Oct", is_partial, new_wounds,
+//                closed_wounds, net_movement }]
 //   periodText = "1 Jun 2026 – 5 Dec 2026"
 //   loading, error
 
@@ -29,6 +30,16 @@ function toneOf(value) {
   return value > 0 ? "up" : value < 0 ? "down" : "flat";
 }
 
+// "2026-10-05" → "5 Oct"
+function shortDate(text) {
+  return new Date(`${text}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+
+// "5 Oct – 11 Oct", plus "(part week)" when the week is cut to the period
+function weekText(row) {
+  return `${shortDate(row.week_start)} – ${shortDate(row.week_end)}${row.is_partial ? " (part week)" : ""}`;
+}
+
 // A round top for the y axis: 157 → 160, 76 → 80, so the gridlines land on round numbers
 function niceTop(value) {
   if (value <= 0) return 4;
@@ -45,10 +56,15 @@ export default function WoundNetMovementChart({ rows, periodText, loading, error
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((share) => Math.round(top * share));
   const height = (value) => `${(value / top) * PLOT_HEIGHT}px`;
 
+  // Long periods have many weeks: smaller gaps, some labels left out, and past 30 weeks the net change only on hover
+  const isLong = rows.length > 16;
+  const labelEvery = Math.ceil(rows.length / 16);   // 1 = every week, 2 = every other week ...
+  const showChips = rows.length <= 30;
+
   let content;
   if (loading) content = <p className="occ-none">Loading net movement…</p>;
   else if (error) content = <p className="occ-none">Could not load net movement ({error}).</p>;
-  else if (rows.length === 0) content = <p className="occ-none">No months in this period.</p>;
+  else if (rows.length === 0) content = <p className="occ-none">No weeks in this period.</p>;
   else content = (
     <div className="wd-net__plot">
       <div className="wd-net__grid" aria-hidden="true">
@@ -56,21 +72,25 @@ export default function WoundNetMovementChart({ rows, periodText, loading, error
           <div key={tick} className="wd-net__gridline"><span>{niceNumber(tick)}</span></div>
         ))}
       </div>
-      <ol className="wd-net__months" style={{ "--months": rows.length }}>
+      <ol className="wd-net__months" style={{ "--months": rows.length, ...(isLong ? { gap: 2 } : {}) }}>
         {rows.map((row, index) => (
-          <li key={row.month} className="wd-net__month" style={{ "--row-delay": `${index * 50}ms` }}
-            aria-label={`${row.month_label}: ${row.new_wounds} new, ${row.closed_wounds} closed, net ${signed(row.net_movement)}`}>
+          <li key={row.week_start} className="wd-net__month" style={{ "--row-delay": `${index * 20}ms` }}
+            aria-label={`${weekText(row)}: ${row.new_wounds} new, ${row.closed_wounds} closed, net ${signed(row.net_movement)}`}>
             <div className="wd-net__pair">
               <span className="wd-net__bar wd-net__bar--new" style={{ height: height(row.new_wounds) }} />
               <span className="wd-net__bar wd-net__bar--closed" style={{ height: height(row.closed_wounds) }} />
               <span className="wd-net__tip" role="tooltip">
-                <strong>{row.month_label}</strong>
+                <strong>{weekText(row)}</strong>
                 <span>New {niceNumber(row.new_wounds)} · Closed {niceNumber(row.closed_wounds)}</span>
                 <span>Net {signed(row.net_movement)}</span>
               </span>
             </div>
-            <span className="wd-net__label">{row.month_label}</span>
-            <span className={`wd-net__chip wd-net--${toneOf(row.net_movement)}`}>{signed(row.net_movement)}</span>
+            <span className="wd-net__label">{index % labelEvery === 0 ? row.week_label : "\u00a0"}</span>
+            {showChips && (
+              <span className={`wd-net__chip wd-net--${toneOf(row.net_movement)}`} style={isLong ? { padding: "1px 3px" } : undefined}>
+                {signed(row.net_movement)}
+              </span>
+            )}
           </li>
         ))}
       </ol>
@@ -83,7 +103,7 @@ export default function WoundNetMovementChart({ rows, periodText, loading, error
         <span className="wd-out__icon" aria-hidden="true"><ArrowLeftRight size={17} /></span>
         <div>
           <h2>Net movement</h2>
-          <p>{periodText} · new wounds minus closed wounds, month by month</p>
+          <p>{periodText} · new wounds minus closed wounds, week by week</p>
         </div>
         <div className="wd-net__legend" aria-hidden="true">
           <span><i className="wd-net__bar--new" />New</span>
