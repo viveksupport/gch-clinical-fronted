@@ -8,7 +8,7 @@
 
 import { clearSession, getToken } from "../utils/session";
 
-const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8080";
+const BASE_URL = import.meta.env.VITE_API_URL;
 
 // The headers for every call: JSON, plus the login token when there is one
 //   Authorization: Bearer <access_token>   (the API decides from it who the user is)
